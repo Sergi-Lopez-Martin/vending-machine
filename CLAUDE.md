@@ -7,12 +7,15 @@ client over the API.
 
 ## Hard rules (never violate)
 
+- Monorepo layout: Laravel lives entirely in `backend/`, Nuxt in `frontend/`.
+  The repo root contains only docker-compose.yml, Makefile, CLAUDE.md, README.md,
+  docs/ and .github/. Never create framework files at the root.
 - ENGLISH ONLY, everywhere: code, identifiers, comments, docblocks, tests, docs,
   README, commit message suggestions, UI copy, error messages. Not a single word
   in Spanish anywhere in the repository, even if I speak Spanish in this session.
 - Money is ALWAYS integer cents. Floats for money are forbidden everywhere,
   including tests and frontend.
-- `src/Domain` has ZERO framework dependencies. No Laravel imports, no facades,
+- `backend/src/Domain` has ZERO framework dependencies. No Laravel imports, no facades,
   no helpers.
 - Dependency direction: Domain <- Application <- Infrastructure. Never the reverse.
 - No business logic in command handlers or controllers. Invariants live in the
@@ -33,7 +36,7 @@ client over the API.
 
 - make up          # docker compose up -d --build
 - make test        # backend test suite
-- make stan        # PHPStan level max on src/
+- make stan        # PHPStan level max on backend/src/
 - make cs          # code style
 - make front       # frontend dev
 
