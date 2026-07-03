@@ -9,7 +9,7 @@
 
 ## Self-review checklist
 - [ ] I can explain every file in this diff in one sentence
-- [ ] No framework imports in src/Domain
+- [ ] No framework imports in backend/src/Domain
 - [ ] No floats for money anywhere
 - [ ] No business logic in handlers/controllers
 - [ ] English only: code, comments, docs, UI copy
