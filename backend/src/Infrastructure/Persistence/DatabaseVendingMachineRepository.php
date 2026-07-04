@@ -6,6 +6,7 @@ namespace VendingMachine\Infrastructure\Persistence;
 
 use Illuminate\Database\ConnectionInterface;
 use RuntimeException;
+use Throwable;
 use VendingMachine\Application\Port\VendingMachineRepository;
 use VendingMachine\Domain\Aggregate\VendingMachine;
 use VendingMachine\Domain\Entity\Product;
@@ -18,28 +19,123 @@ use VendingMachine\Domain\ValueObject\Money;
  * loaded and saved whole, so each JSON column maps one-to-one to a
  * VendingMachine::reconstitute() argument.
  *
+ * Concurrency: in locking mode (the default, used by every command handler)
+ * get() opens a transaction and reads the row with SELECT ... FOR UPDATE;
+ * save() writes the snapshot and commits. Concurrent load-modify-save cycles
+ * therefore serialize on the machine row instead of overwriting each other.
+ * When a domain rule aborts the cycle between get() and save(), nothing has
+ * been written yet; the next locking get() on this instance rolls the
+ * abandoned transaction back before starting its own, so the adapter
+ * self-heals instead of trusting a process-per-request lifecycle to tear the
+ * connection down. The lock-free mode (lock: false) is what the service
+ * provider wires to the read-only state query, so polling the machine never
+ * queues behind a purchase.
+ *
  * When no row exists yet, get() provisions the default machine: production
  * boots and fresh test databases share the same bootstrap path.
  */
-final readonly class DatabaseVendingMachineRepository implements VendingMachineRepository
+final class DatabaseVendingMachineRepository implements VendingMachineRepository
 {
     private const int SINGLE_ROW_ID = 1;
 
     private const string TABLE = 'vending_machine';
 
-    public function __construct(private ConnectionInterface $connection) {}
+    /** True between a locking get() and the save() that commits it. */
+    private bool $holdsRowLock = false;
+
+    public function __construct(
+        private readonly ConnectionInterface $connection,
+        private readonly bool $lock = true,
+    ) {}
 
     public function get(): VendingMachine
     {
-        $row = $this->connection->table(self::TABLE)->find(self::SINGLE_ROW_ID);
+        if (! $this->lock) {
+            $row = $this->connection->table(self::TABLE)->find(self::SINGLE_ROW_ID)
+                ?? $this->provisionDefaultRow();
 
-        if ($row === null) {
-            $machine = DefaultMachine::create();
-            $this->save($machine);
-
-            return $machine;
+            return $this->reconstitute($row);
         }
 
+        $this->abortAbandonedCycle();
+
+        $this->connection->beginTransaction();
+        $this->holdsRowLock = true;
+
+        try {
+            $row = $this->connection->table(self::TABLE)->lockForUpdate()->find(self::SINGLE_ROW_ID)
+                ?? $this->provisionDefaultRow();
+
+            return $this->reconstitute($row);
+        } catch (Throwable $exception) {
+            $this->connection->rollBack();
+            $this->holdsRowLock = false;
+
+            throw $exception;
+        }
+    }
+
+    public function save(VendingMachine $machine): void
+    {
+        if (! $this->holdsRowLock) {
+            $this->connection->transaction(function () use ($machine): void {
+                $this->persistSnapshot($machine);
+            });
+
+            return;
+        }
+
+        try {
+            $this->persistSnapshot($machine);
+            $this->connection->commit();
+        } catch (Throwable $exception) {
+            $this->connection->rollBack();
+
+            throw $exception;
+        } finally {
+            $this->holdsRowLock = false;
+        }
+    }
+
+    /**
+     * A cycle is abandoned when a domain rule rejects the operation between
+     * get() and save(): the handler's exception skips save(), leaving the
+     * transaction open and the lock held. Nothing was written, so rolling it
+     * back here — before the next cycle takes the lock — discards nothing.
+     */
+    private function abortAbandonedCycle(): void
+    {
+        if (! $this->holdsRowLock) {
+            return;
+        }
+
+        $this->connection->rollBack();
+        $this->holdsRowLock = false;
+    }
+
+    /**
+     * INSERT ... ON CONFLICT DO NOTHING makes concurrent first boots safe:
+     * whichever request wins the insert, every request ends up reading (and,
+     * in locking mode, locking) the same row.
+     */
+    private function provisionDefaultRow(): object
+    {
+        $this->connection->table(self::TABLE)->insertOrIgnore(
+            ['id' => self::SINGLE_ROW_ID] + $this->snapshot(DefaultMachine::create()),
+        );
+
+        $query = $this->connection->table(self::TABLE);
+
+        if ($this->lock) {
+            $query->lockForUpdate();
+        }
+
+        return $query->find(self::SINGLE_ROW_ID)
+            ?? throw new RuntimeException('Machine row is missing right after provisioning.');
+    }
+
+    private function reconstitute(object $row): VendingMachine
+    {
         return VendingMachine::reconstitute(
             $this->deserializeProducts($this->stringColumn($row, 'products')),
             $this->deserializeCoins($this->stringColumn($row, 'coin_inventory')),
@@ -47,16 +143,24 @@ final readonly class DatabaseVendingMachineRepository implements VendingMachineR
         );
     }
 
-    public function save(VendingMachine $machine): void
+    private function persistSnapshot(VendingMachine $machine): void
     {
         $this->connection->table(self::TABLE)->updateOrInsert(
             ['id' => self::SINGLE_ROW_ID],
-            [
-                'products' => $this->serializeProducts($machine->products()),
-                'coin_inventory' => $this->serializeCoins($machine->coinInventory()),
-                'inserted_coins' => $this->serializeCoins($machine->insertedCoins()),
-            ],
+            $this->snapshot($machine),
         );
+    }
+
+    /**
+     * @return array{products: string, coin_inventory: string, inserted_coins: string}
+     */
+    private function snapshot(VendingMachine $machine): array
+    {
+        return [
+            'products' => $this->serializeProducts($machine->products()),
+            'coin_inventory' => $this->serializeCoins($machine->coinInventory()),
+            'inserted_coins' => $this->serializeCoins($machine->insertedCoins()),
+        ];
     }
 
     /**
