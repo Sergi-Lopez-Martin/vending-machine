@@ -17,9 +17,11 @@ use VendingMachine\Infrastructure\Persistence\InMemoryVendingMachineRepository;
 |--------------------------------------------------------------------------
 |
 | Feature tests boot the Laravel application through the base TestCase and
-| run against a per-test in-memory sqlite database, so the persistent
-| repository is exercised end-to-end. Unit tests (Domain and Application
-| layers) stay framework-free and use the plain Pest test case by default.
+| run against the vending_test PostgreSQL database (same compose db service
+| as production), each test wrapped in a rolled-back transaction, so the
+| persistent repository is exercised end-to-end on the production engine.
+| Unit tests (Domain and Application layers) stay framework-free and use the
+| plain Pest test case by default.
 |
 */
 

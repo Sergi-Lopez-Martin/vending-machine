@@ -27,9 +27,23 @@
         <env name="BCRYPT_ROUNDS" value="4"/>
         <env name="BROADCAST_CONNECTION" value="null"/>
         <env name="CACHE_STORE" value="array"/>
-        <env name="DB_CONNECTION" value="sqlite"/>
-        <env name="DB_DATABASE" value=":memory:"/>
-        <env name="DB_URL" value=""/>
+        <!-- Feature tests run against the vending_test database in the compose
+             db service: the tested persistence path is the production engine.
+             The connection trio is pinned in BOTH $_ENV and $_SERVER because
+             Laravel's env() consults $_SERVER first: a real DB_* environment
+             variable (e.g. injected through docker-compose) would silently
+             outrank plain <env> overrides and point RefreshDatabase's
+             migrate:fresh at the development database. -->
+        <env name="DB_CONNECTION" value="pgsql" force="true"/>
+        <env name="DB_HOST" value="db"/>
+        <env name="DB_PORT" value="5432"/>
+        <env name="DB_DATABASE" value="vending_test" force="true"/>
+        <env name="DB_USERNAME" value="vending"/>
+        <env name="DB_PASSWORD" value="vending"/>
+        <env name="DB_URL" value="" force="true"/>
+        <server name="DB_CONNECTION" value="pgsql" force="true"/>
+        <server name="DB_DATABASE" value="vending_test" force="true"/>
+        <server name="DB_URL" value="" force="true"/>
         <env name="MAIL_MAILER" value="array"/>
         <env name="QUEUE_CONNECTION" value="sync"/>
         <env name="SESSION_DRIVER" value="array"/>
