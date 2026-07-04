@@ -72,3 +72,79 @@ it('keeps a single row across repeated saves', function (): void {
     expect(DB::table('vending_machine')->count())->toBe(1)
         ->and($repository->get()->credit()->cents())->toBe(10);
 });
+
+/*
+|--------------------------------------------------------------------------
+| Pessimistic locking (see ADR-006)
+|--------------------------------------------------------------------------
+|
+| A true concurrent-purchase test (two buyers racing for the last unit) is
+| deliberately absent. It would need two load-modify-save cycles overlapping
+| in time on two database connections, and the test runner is a single
+| PHP thread: the second connection's SELECT ... FOR UPDATE would block
+| inside the very thread that must make the first connection commit — a
+| self-deadlock, not a reproduction of the race. Forking would work, but the
+| pcntl extension is not in the runtime image, and parallel HTTP clients
+| against a live server cannot run inside the per-test transaction that
+| keeps the test database clean.
+|
+| What the suite pins instead is the mechanism: the two tests below assert
+| that every command cycle wraps a SELECT ... FOR UPDATE in a transaction
+| committed by save(), and that the read-only state query does neither.
+| Given that, serialization of the two buyers is PostgreSQL row-lock
+| semantics: the second FOR UPDATE waits for the first transaction to
+| commit and then sees its writes, so the second buyer is refused with
+| PRODUCT_OUT_OF_STOCK instead of both buyers vending the same last unit.
+|
+*/
+
+it('wraps the command load-modify-save cycle in a transaction with SELECT ... FOR UPDATE', function (): void {
+    $baseLevel = DB::transactionLevel();
+    DB::enableQueryLog();
+
+    $repository = app(VendingMachineRepository::class);
+
+    $machine = $repository->get();
+
+    // The lock is held between get() and save(): the transaction is open.
+    expect(DB::transactionLevel())->toBe($baseLevel + 1);
+
+    $machine->insertCoin(Coin::TEN_CENTS);
+    $repository->save($machine);
+
+    $selects = array_column(DB::getQueryLog(), 'query');
+
+    expect(DB::transactionLevel())->toBe($baseLevel)
+        ->and(array_filter($selects, fn (string $sql): bool => str_contains($sql, 'for update')))
+        ->not->toBeEmpty();
+});
+
+it('recovers when a domain rule rejects the cycle between get() and save()', function (): void {
+    $baseLevel = DB::transactionLevel();
+
+    // No credit: the handler loads (and locks) the machine, then the
+    // aggregate throws and save() never runs — the cycle is abandoned.
+    $this->postJson('/api/machine/purchase', ['selector' => 'WATER'])
+        ->assertUnprocessable();
+
+    // The next command cycle must roll the abandoned transaction back,
+    // take the lock again and commit durably.
+    $this->postJson('/api/machine/coins', ['coin' => 25])->assertNoContent();
+
+    expect(DB::transactionLevel())->toBe($baseLevel);
+
+    $this->getJson('/api/machine')->assertOk()->assertJson(['creditInCents' => 25]);
+});
+
+it('reads without locking or opening a transaction on the state query', function (): void {
+    $baseLevel = DB::transactionLevel();
+    DB::enableQueryLog();
+
+    $this->getJson('/api/machine')->assertOk();
+
+    $selects = array_column(DB::getQueryLog(), 'query');
+
+    expect(DB::transactionLevel())->toBe($baseLevel)
+        ->and(array_filter($selects, fn (string $sql): bool => str_contains($sql, 'for update')))
+        ->toBeEmpty();
+});
