@@ -154,22 +154,49 @@ exchange for an implementation that is obviously correct at a glance.
 
 ---
 
-## ADR-006: Persistence as a single-row snapshot
+## ADR-006: Persistence as a single-row snapshot in PostgreSQL
+
+*Amended when the storage engine moved from embedded sqlite to PostgreSQL.
+The single-row snapshot design and its rationale are unchanged; what changed
+is the engine and the concurrency guarantee.*
 
 **Context.** The API serves one physical machine. The aggregate is small
 (three products, four coin denominations, one escrow) and is always loaded
 and saved as a whole — there is no query that needs to see inside it.
+Concurrent requests (two buyers, a buyer and a technician) hit the same
+aggregate, so the storage layer must not let one request silently overwrite
+another.
 
 **Decision.** `DatabaseVendingMachineRepository` stores the machine as one
 row (fixed id 1) in a `vending_machine` table with three JSON columns —
 `products`, `coin_inventory`, `inserted_coins` — that map one-to-one to the
 arguments of `VendingMachine::reconstitute()`. It uses Laravel's query
-builder over sqlite; the first `get()` provisions the default machine
+builder over PostgreSQL 16, which runs as a dedicated `db` service in
+docker-compose with a named volume and a `pg_isready` healthcheck that the
+backend waits on. The first `get()` provisions the default machine
 (`DefaultMachine::create()`), so production boots and fresh test databases
 share one bootstrap path. Deserialization is defensive and fails loudly on a
 corrupt row. A second adapter, `InMemoryVendingMachineRepository`, backs the
 application-layer tests; both implement the `VendingMachineRepository` port
 and the service provider binds the database one.
+
+**Concurrency.** The load-modify-save cycle is pessimistically locked, and
+the lock lives entirely in the adapter — the port signature, the handlers
+and the domain know nothing about it. In its default locking mode the
+adapter opens a transaction in `get()` and reads the row with
+`SELECT ... FOR UPDATE`; `save()` writes the snapshot and commits.
+Concurrent command requests therefore serialize on the machine row: the
+second buyer's `get()` blocks until the first purchase commits, then sees
+the decremented stock and is refused by the aggregate if the last unit is
+gone — instead of both requests vending it (the last-write-wins race this
+ADR originally accepted). If a domain rule aborts the cycle between `get()`
+and `save()`, nothing has been written; the next locking `get()` rolls the
+abandoned transaction back before starting its own, so the adapter
+self-heals on long-lived runtimes instead of trusting process-per-request
+connection teardown (and the binding is request-scoped for the same
+reason). The read-only state query is wired (via a contextual binding in
+the service provider) to a lock-free instance of the same adapter, so
+polling the machine never opens a transaction nor queues behind a purchase.
 
 **Alternatives considered.**
 - *Normalized Eloquent models (products table, coins table, …)* — rejected:
@@ -180,15 +207,27 @@ and the service provider binds the database one.
   fit on paper. Rejected: replay, versioning and projections are real
   operational costs, unjustified for state this small. The events remain as
   the extension point.
-- *File/cache storage* — rejected: sqlite through the same port costs
-  nothing extra and provides atomic writes and a trivial path to Postgres/
-  MySQL if machines multiply (add a `machine_id`, swap the connection).
+- *File/cache storage* — rejected: a relational engine through the same port
+  provides transactions and row locks for free, and a trivial path to
+  multiple machines if they multiply (add a `machine_id` to the snapshot).
+- *Keeping embedded sqlite* — rejected once the write race had to close:
+  sqlite serializes at whole-database granularity with busy-timeout
+  semantics rather than row locks, and a dedicated database service is the
+  realistic production shape for a network-facing API anyway.
+- *Optimistic locking (version column + retry)* — rejected: correct, but it
+  pushes conflict handling onto every caller as retries or 409 responses.
+  For an aggregate whose contention window is a few milliseconds of
+  request handling, blocking on a row lock is invisible to callers and
+  simpler to reason about.
 
 **Trade-offs.** JSON columns are opaque to SQL — acceptable because no use
-case queries inside the aggregate. Concurrent requests can race on the single
-row (last write wins); acceptable for one physical machine whose operations
-are human-paced, and the port is where optimistic locking would slot in if
-that ever changes.
+case queries inside the aggregate. Command requests hold the row lock for
+the duration of a request's load-modify-save cycle, so they serialize even
+when they would not conflict — for one physical machine that serialization
+is exactly the desired behavior, not a bottleneck. Feature tests now need a
+running PostgreSQL; the compose `db` service carries a `vending_test`
+database so the tested persistence path is the production one, at the cost
+of feature tests only running inside the compose stack.
 
 ---
 
@@ -204,8 +243,7 @@ ships first-class architecture testing (ADR-008), which PHPUnit alone lacks.
 **Alternatives considered.**
 - *Raw PHPUnit* — rejected only on readability: method-per-test classes bury
   the business language in boilerplate. Nothing is lost — Pest runs on
-  PHPUnit, so `phpunit.xml`, sqlite `:memory:`, and CI integration are
-  unchanged.
+  PHPUnit, so `phpunit.xml` and CI integration are unchanged.
 
 **Trade-offs.** One more dev dependency and a thin DSL to learn; accepted for
 suites that read as specification.

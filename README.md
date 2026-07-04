@@ -19,7 +19,10 @@ Every command runs inside containers, wrapped by the root `Makefile`.
 make up        # build and start the stack
 ```
 
-The API is served at `http://localhost:8000/api`.
+The API is served at `http://localhost:8000/api`. The stack is two services:
+the PHP backend (`app`) and PostgreSQL 16 (`db`), which stores its data in a
+named volume — machine state survives container restarts. The backend waits
+for the database healthcheck before booting and running migrations.
 
 | Command     | What it does                                        |
 | ----------- | --------------------------------------------------- |
@@ -154,8 +157,10 @@ graph LR
   repository port.
 - **Infrastructure** (`src/Infrastructure`) — thin invokable controllers,
   request validation at the HTTP boundary, exception-to-HTTP mapping, and two
-  repository adapters (persistent single-row snapshot over sqlite, and
-  in-memory for tests).
+  repository adapters (persistent single-row snapshot in PostgreSQL, and
+  in-memory for tests). The database adapter wraps every load-modify-save
+  cycle in a transaction with `SELECT ... FOR UPDATE`, so concurrent
+  requests serialize on the machine instead of overwriting each other.
 
 The reasoning behind each decision — integer cents, the change-refusal
 policy, coin escrow, the greedy algorithm and its limits, the snapshot
@@ -171,9 +176,11 @@ make stan   # PHPStan level max on backend/src/
 - **Unit** — domain value objects, `ChangeCalculator` edge cases, every
   aggregate rejection path, and each application handler against the
   in-memory repository.
-- **Feature** — the API over HTTP against the real persistence path,
-  including the three acceptance examples from the problem statement and the
-  full error contract.
+- **Feature** — the API over HTTP against the real persistence path: a
+  dedicated `vending_test` database in the same PostgreSQL service, so the
+  tested engine is the production one. Includes the three acceptance
+  examples from the problem statement, the full error contract, and state
+  surviving across separate HTTP requests.
 - **Arch** — the dependency rules above, executable.
 
 ## Repository layout
@@ -182,7 +189,7 @@ make stan   # PHPStan level max on backend/src/
 backend/             # the entire Laravel application (src/ holds the three layers)
 frontend/            # the Nuxt application (arrives in the next phases)
 docs/                # DECISIONS.md — architecture decision records
-docker-compose.yml   # service definitions
+docker-compose.yml   # service definitions (app backend + db PostgreSQL)
 Makefile             # docker compose wrappers
 ```
 
