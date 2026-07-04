@@ -12,16 +12,21 @@ if [ -f composer.json ] && [ ! -f .env ] && [ -f .env.example ]; then
     php artisan key:generate --no-interaction
 fi
 
-# The default .env uses sqlite for sessions and cache; a fresh clone has no
-# database file yet, so create it before migrating.
-if [ -f artisan ] && [ ! -f database/database.sqlite ]; then
-    touch database/database.sqlite
-fi
-
-# Migrations are idempotent: running them on every boot keeps existing
-# database files up to date with newly added tables.
+# Migrations are idempotent: running them on every boot keeps the database up
+# to date with newly added tables. depends_on only orders the *first* start;
+# `docker compose restart` restarts containers in place, so retry briefly
+# instead of assuming postgres is already accepting connections.
 if [ -f artisan ]; then
-    php artisan migrate --force --no-interaction
+    tries=0
+    until php artisan migrate --force --no-interaction; do
+        tries=$((tries + 1))
+        if [ "$tries" -ge 15 ]; then
+            echo "Database is not reachable after ${tries} attempts, giving up." >&2
+            exit 1
+        fi
+        echo "Database not ready, retrying migration (${tries})..."
+        sleep 2
+    done
 fi
 
 exec "$@"

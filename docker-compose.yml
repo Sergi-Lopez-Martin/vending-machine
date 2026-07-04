@@ -5,3 +5,33 @@ services:
       - ./backend:/app
     ports:
       - "8000:8000"
+    # App configuration lives in backend/.env (bootstrapped from .env.example
+    # by the entrypoint). Do NOT inject DB_* variables here: real environment
+    # variables outrank the phpunit.xml overrides that point the test suite
+    # at vending_test, so `make test` would hit the development database.
+    depends_on:
+      db:
+        condition: service_healthy
+
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: ${DB_DATABASE:-vending}
+      POSTGRES_USER: ${DB_USERNAME:-vending}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-vending}
+    volumes:
+      - db-data:/var/lib/postgresql/data
+      # Runs once on volume initialization: creates the vending_test database
+      # that the feature test suite targets (see backend/phpunit.xml).
+      - ./backend/docker/postgres/create-test-database.sql:/docker-entrypoint-initdb.d/create-test-database.sql:ro
+    # -h 127.0.0.1 forces TCP: the unix socket already answers while the
+    # entrypoint's temporary init-only server runs, TCP only when the real
+    # server is accepting connections.
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U ${DB_USERNAME:-vending} -d ${DB_DATABASE:-vending}"]
+      interval: 2s
+      timeout: 3s
+      retries: 15
+
+volumes:
+  db-data:
