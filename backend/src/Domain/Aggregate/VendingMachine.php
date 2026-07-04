@@ -65,6 +65,20 @@ final class VendingMachine
         return new self($products, $coinInventory, CoinCollection::empty());
     }
 
+    /**
+     * Rebuilds a machine from persisted state, escrowed coins included.
+     * Meant for persistence adapters only.
+     *
+     * @param  list<Product>  $products
+     */
+    public static function reconstitute(
+        array $products,
+        CoinCollection $coinInventory,
+        CoinCollection $insertedCoins,
+    ): self {
+        return new self($products, $coinInventory, $insertedCoins);
+    }
+
     public function insertCoin(Coin $coin): void
     {
         $this->insertedCoins = $this->insertedCoins->with($coin);

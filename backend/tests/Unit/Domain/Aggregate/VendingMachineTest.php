@@ -53,6 +53,46 @@ it('rejects a catalog with duplicate selectors', function (): void {
     ]);
 })->throws(InvalidArgumentException::class, 'Duplicate product selector "WATER"');
 
+it('reconstitutes a machine from persisted state, escrowed coins included', function (): void {
+    $inventory = CoinCollection::empty()->with(Coin::TWENTY_FIVE_CENTS, 2);
+    $escrow = CoinCollection::fromCoins(Coin::TEN_CENTS, Coin::TEN_CENTS);
+
+    $machine = VendingMachine::reconstitute(
+        [Product::create('WATER', Money::fromCents(65), 3)],
+        $inventory,
+        $escrow,
+    );
+
+    expect($machine->credit()->cents())->toBe(20)
+        ->and($machine->insertedCoins()->equals($escrow))->toBeTrue()
+        ->and($machine->coinInventory()->equals($inventory))->toBeTrue()
+        ->and($machine->products()[0]->stock())->toBe(3);
+});
+
+it('vends normally on a reconstituted machine with escrowed credit', function (): void {
+    $machine = VendingMachine::reconstitute(
+        [Product::create('WATER', Money::fromCents(65), 5)],
+        CoinCollection::empty()->with(Coin::TWENTY_FIVE_CENTS, 2)->with(Coin::TEN_CENTS, 2),
+        CoinCollection::fromCoins(Coin::ONE_UNIT),
+    );
+
+    $change = $machine->vend('WATER');
+
+    expect($change->equals(CoinCollection::fromCoins(Coin::TWENTY_FIVE_CENTS, Coin::TEN_CENTS)))->toBeTrue()
+        ->and($machine->credit()->isZero())->toBeTrue();
+});
+
+it('rejects reconstituting a catalog with duplicate selectors', function (): void {
+    VendingMachine::reconstitute(
+        [
+            Product::create('WATER', Money::fromCents(65), 5),
+            Product::create('WATER', Money::fromCents(80), 3),
+        ],
+        CoinCollection::empty(),
+        CoinCollection::empty(),
+    );
+})->throws(InvalidArgumentException::class, 'Duplicate product selector "WATER"');
+
 // Acceptance example 2: 0.10, 0.10, RETURN-COIN -> 0.10, 0.10
 it('returns the exact coins inserted, not an equivalent amount', function (): void {
     $inventory = CoinCollection::empty()->with(Coin::FIVE_CENTS, 4);

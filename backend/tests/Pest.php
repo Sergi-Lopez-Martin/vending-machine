@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 use VendingMachine\Domain\Aggregate\VendingMachine;
 use VendingMachine\Domain\Entity\Product;
@@ -15,13 +16,14 @@ use VendingMachine\Infrastructure\Persistence\InMemoryVendingMachineRepository;
 | Test Case
 |--------------------------------------------------------------------------
 |
-| Feature tests boot the Laravel application through the base TestCase.
-| Unit tests (Domain and Application layers) stay framework-free and use
-| the plain Pest test case by default.
+| Feature tests boot the Laravel application through the base TestCase and
+| run against a per-test in-memory sqlite database, so the persistent
+| repository is exercised end-to-end. Unit tests (Domain and Application
+| layers) stay framework-free and use the plain Pest test case by default.
 |
 */
 
-pest()->extend(TestCase::class)->in('Feature');
+pest()->extend(TestCase::class)->use(RefreshDatabase::class)->in('Feature');
 
 /*
 |--------------------------------------------------------------------------
