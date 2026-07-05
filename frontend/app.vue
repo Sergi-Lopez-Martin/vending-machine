@@ -1,29 +1,21 @@
 <script setup lang="ts">
-// Wires the wallet to the machine: coins leave the wallet into the slot, and
-// change or refunds drop back into it. No business logic lives here.
+// Composition root: wires the wallet to the machine and lays out the pixel-art
+// cabinet. Coins leave the wallet into the slot; change and refunds drop back
+// into it. No business logic lives here.
 const { machine, tray, message, refresh, insertCoin, purchase, returnCoins, service } = useVendingMachine()
 const { coins: walletCoins, total: walletTotal, take, receive, refill } = useWallet()
 
-const serviceForm = reactive<{ coins: Record<string, number>, stock: Record<string, number> }>({
-  coins: {},
-  stock: {},
-})
+const showService = ref(false)
 
 onMounted(refresh)
 
-// Seed the service form from the machine once its state first arrives, so the
-// technician edits current values instead of typing everything from scratch.
-watch(machine, (state) => {
-  if (state === null) {
-    return
-  }
-
-  Object.assign(serviceForm.coins, state.coinInventory)
-
-  for (const product of state.products) {
-    serviceForm.stock[product.selector] = product.stock
-  }
-}, { once: true })
+const products = computed<ProductState[]>(() => machine.value?.products ?? [])
+const creditInCents = computed(() => machine.value?.creditInCents ?? 0)
+const coinInventory = computed<Record<string, number>>(() => machine.value?.coinInventory ?? {})
+const stockBySelector = computed<Record<string, number>>(() =>
+  Object.fromEntries(products.value.map(product => [product.selector, product.stock])),
+)
+const backpack = computed(() => tray.value.map(item => item.product))
 
 async function onInsertCoin(value: CoinValue): Promise<void> {
   if (!take(value)) {
@@ -47,79 +39,161 @@ async function onReturnCoins(): Promise<void> {
   receive(await returnCoins())
 }
 
-async function onService(): Promise<void> {
-  await service(serviceForm.coins, serviceForm.stock)
-}
-
-function formatAmount(cents: number): string {
-  return `${(cents / 100).toFixed(2)} cr`
+async function onService(coins: Record<string, number>, stock: Record<string, number>): Promise<void> {
+  if (await service(coins, stock)) {
+    showService.value = false
+  }
 }
 </script>
 
 <template>
-  <main>
-    <h1>Vending Machine</h1>
+  <div class="page">
+    <header class="masthead">
+      <h1 class="title">RETRO VENDING</h1>
+    </header>
 
-    <section aria-label="Machine">
-      <h2>Machine</h2>
-      <p>Display: <strong>{{ message }}</strong></p>
-      <p>Credit: {{ formatAmount(machine?.creditInCents ?? 0) }}</p>
+    <main class="layout">
+      <section class="cabinet" aria-label="Vending machine">
+        <MachineDisplay :message="message" :credit-in-cents="creditInCents" />
 
-      <ul>
-        <li v-for="product in machine?.products ?? []" :key="product.selector">
-          <button :disabled="product.stock === 0" @click="onPurchase(product.selector)">
-            GET-{{ product.selector }}
-          </button>
-          {{ formatAmount(product.priceInCents) }} — stock: {{ product.stock }}
-        </li>
-      </ul>
+        <div class="products">
+          <ProductSlot
+            v-for="product in products"
+            :key="product.selector"
+            :product="product"
+            :credit-in-cents="creditInCents"
+            @purchase="onPurchase(product.selector)"
+          />
+        </div>
 
-      <button @click="onReturnCoins">RETURN-COIN</button>
+        <Tray :items="tray" />
 
-      <h3>Tray</h3>
-      <ul>
-        <li v-for="(item, index) in tray" :key="index">
-          {{ item.product }}
-          <template v-if="item.changeInCents.length > 0">
-            + change: {{ item.changeInCents.map(formatAmount).join(', ') }}
-          </template>
-        </li>
-      </ul>
-    </section>
+        <div class="controls">
+          <button class="btn return" @click="onReturnCoins">RETURN COIN</button>
+          <button class="btn service" @click="showService = true">SERVICE</button>
+        </div>
+      </section>
 
-    <section aria-label="Wallet">
-      <h2>Wallet</h2>
-      <ul>
-        <li v-for="value in COIN_VALUES" :key="value">
-          <button :disabled="walletCoins[value] === 0" @click="onInsertCoin(value)">
-            Insert {{ formatAmount(value) }}
-          </button>
-          × {{ walletCoins[value] }}
-        </li>
-      </ul>
-      <p>Total: {{ formatAmount(walletTotal) }}</p>
-      <button @click="refill">Refill wallet</button>
-    </section>
+      <aside class="sidebar">
+        <WalletPanel
+          :coins="walletCoins"
+          :total="walletTotal"
+          @insert="onInsertCoin"
+          @refill="refill"
+        />
+        <Backpack :items="backpack" />
+      </aside>
+    </main>
 
-    <section aria-label="Service">
-      <h2>Service</h2>
-      <form @submit.prevent="onService">
-        <fieldset>
-          <legend>Coin inventory</legend>
-          <label v-for="value in COIN_VALUES" :key="value">
-            {{ formatAmount(value) }}
-            <input v-model.number="serviceForm.coins[value]" type="number" min="0">
-          </label>
-        </fieldset>
-        <fieldset>
-          <legend>Stock</legend>
-          <label v-for="product in machine?.products ?? []" :key="product.selector">
-            {{ product.selector }}
-            <input v-model.number="serviceForm.stock[product.selector]" type="number" min="0">
-          </label>
-        </fieldset>
-        <button type="submit">Apply service</button>
-      </form>
-    </section>
-  </main>
+    <footer class="footer">Vending machine · Nuxt + Laravel · press a coin to start</footer>
+
+    <ServicePanel
+      v-if="showService"
+      :coin-values="COIN_VALUES"
+      :products="products"
+      :coin-inventory="coinInventory"
+      :stock="stockBySelector"
+      @apply="onService"
+      @close="showService = false"
+    />
+  </div>
 </template>
+
+<style scoped>
+.page {
+  min-height: 100vh;
+}
+
+.masthead {
+  padding: 14px 20px 36px;
+  text-align: center;
+}
+
+.title {
+  font-size: clamp(22px, 4.5vw, 38px);
+  letter-spacing: 2px;
+  color: var(--amber);
+  text-shadow: 3px 3px 0 var(--cabinet), 6px 6px 0 var(--cabinet-darker);
+}
+
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 300px;
+  gap: 28px;
+  align-items: start;
+  max-width: 900px;
+  margin: 0 auto;
+  padding: 0 20px 20px;
+}
+
+.cabinet {
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+  padding: 14px;
+  background: var(--cabinet);
+  border: 6px solid var(--cabinet-dark);
+  box-shadow:
+    inset 0 0 0 5px var(--cabinet-light),
+    inset 0 0 0 11px var(--cabinet),
+    0 10px 0 var(--cabinet-darker),
+    0 16px 34px rgba(70, 20, 15, 0.4);
+}
+
+.products {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+}
+
+.controls {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.btn {
+  padding: 12px;
+  font-size: 10px;
+  letter-spacing: 1px;
+  border: 3px solid #000;
+  box-shadow: 0 5px 0 rgba(0, 0, 0, 0.5);
+  transition: transform 0.06s ease, box-shadow 0.06s ease;
+}
+
+.btn:active {
+  transform: translateY(3px);
+  box-shadow: 0 2px 0 rgba(0, 0, 0, 0.5);
+}
+
+.btn.return {
+  color: #3a2600;
+  background: var(--amber);
+}
+
+.btn.service {
+  color: var(--cream);
+  background: #3a3f47;
+}
+
+.sidebar {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.footer {
+  margin-top: 18px;
+  padding: 12px;
+  font-family: var(--font-term);
+  font-size: 16px;
+  text-align: center;
+  color: var(--page-ink);
+}
+
+@media (max-width: 880px) {
+  .layout {
+    grid-template-columns: 1fr;
+  }
+}
+</style>
