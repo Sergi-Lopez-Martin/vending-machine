@@ -16,4 +16,4 @@ cs:
 	docker compose exec app composer cs
 
 front:
-	@echo "Frontend arrives in Phase 7 (Nuxt scaffold). Nothing to run yet."
+	docker compose up --build frontend

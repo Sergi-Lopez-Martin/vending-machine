@@ -13,6 +13,14 @@ services:
       db:
         condition: service_healthy
 
+  frontend:
+    build: ./frontend
+    volumes:
+      - ./frontend:/app
+    ports:
+      - "3000:3000"
+    # No depends_on: the container never calls the API; the user's browser does.
+
   db:
     image: postgres:16-alpine
     environment:

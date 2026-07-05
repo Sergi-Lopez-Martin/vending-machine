@@ -1,12 +1,13 @@
 # vending-machine
 
 A vending machine service: a DDD/hexagonal PHP backend with a REST API, and
-(upcoming) a deliberately thin Nuxt frontend. The machine accepts
+a deliberately thin Nuxt frontend. The machine accepts
 coins, vends products with change, returns inserted coins, and exposes a
 technician SERVICE operation to set stock and available change.
 
-> **Status:** backend complete. The frontend arrives in the next phases; this
-> README will be finalized with it.
+> **Status:** backend complete; frontend scaffolded and wired to the API.
+> Pixel-art styling arrives in the final phase; this README will be finalized
+> with it.
 
 ## Requirements
 
@@ -19,10 +20,12 @@ Every command runs inside containers, wrapped by the root `Makefile`.
 make up        # build and start the stack
 ```
 
-The API is served at `http://localhost:8000/api`. The stack is two services:
-the PHP backend (`app`) and PostgreSQL 16 (`db`), which stores its data in a
-named volume — machine state survives container restarts. The backend waits
-for the database healthcheck before booting and running migrations.
+The API is served at `http://localhost:8000/api` and the frontend at
+`http://localhost:3000`. The stack is three services: the PHP backend (`app`),
+the Nuxt dev server (`frontend`), and PostgreSQL 16 (`db`), which stores its
+data in a named volume — machine state survives container restarts. The
+backend waits for the database healthcheck before booting and running
+migrations.
 
 | Command     | What it does                                        |
 | ----------- | --------------------------------------------------- |
@@ -31,7 +34,7 @@ for the database healthcheck before booting and running migrations.
 | `make test` | backend test suite (Unit, Feature and Arch)         |
 | `make stan` | PHPStan, level max, on `backend/src/`               |
 | `make cs`   | code style check (Pint)                             |
-| `make front`| frontend dev server (arrives in the next phases)    |
+| `make front`| frontend dev server, attached (`http://localhost:3000`) |
 
 ## API
 
@@ -187,16 +190,19 @@ make stan   # PHPStan level max on backend/src/
 
 ```
 backend/             # the entire Laravel application (src/ holds the three layers)
-frontend/            # the Nuxt application (arrives in the next phases)
+frontend/            # the Nuxt application (composables + single page)
 docs/                # DECISIONS.md — architecture decision records
-docker-compose.yml   # service definitions (app backend + db PostgreSQL)
+docker-compose.yml   # service definitions (app backend + frontend Nuxt + db PostgreSQL)
 Makefile             # docker compose wrappers
 ```
 
-## Frontend (upcoming)
+## Frontend
 
 The Nuxt frontend is deliberately thin: two composables (`useVendingMachine`,
 `useWallet`) and presentational components — no stores, no service layers.
+It runs as a SPA (`ssr: false`): the browser is the only API consumer, so a
+single public API base URL suffices (`NUXT_PUBLIC_API_BASE`, defaulting to
+`http://localhost:8000/api`).
 The customer's **wallet is client-side state only**: the machine's domain
 begins when a coin enters the slot and knows nothing about the customer's
 pocket. This is a bounded-context decision, not a shortcut, and will be
