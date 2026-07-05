@@ -1,0 +1,131 @@
+/* Palette, pixel base, and the page backdrop. Per-component layout stays scoped. */
+
+:root {
+  /* Page — a warm lo-fi Japanese street: blue sky, coral storefront, peach ground */
+  --sky: #bfe3f2;
+  --sky-2: #d0e2ec;
+  --storefront: #e9c3b4;
+  --storefront-2: #e7b7a0;
+  --pavement: #e3bfa6;
+  --shop-glow: rgba(247, 196, 150, 0.5);
+  --grid-line: rgba(150, 95, 88, 0.09);
+  --page-ink: #7a4a3f;
+
+  /* Red cabinet */
+  --cabinet: #c23b2b;
+  --cabinet-light: #e2705d;
+  --cabinet-dark: #7d2216;
+  --cabinet-darker: #5a170e;
+
+  /* Green phosphor display (the signature element) */
+  --display-bg: #08150b;
+  --phosphor: #5fe07a;
+  --phosphor-dim: #2f7d3f;
+
+  /* Navy product slot */
+  --slot: #16273c;
+  --slot-light: #33638f;
+  --slot-dark: #0d1a2a;
+  --window: #cdd6dd;
+  --window-dark: #9aa6b0;
+
+  /* Brown wallet */
+  --wallet: #3f2d1c;
+  --wallet-light: #6b4e2e;
+  --wallet-dark: #241608;
+
+  /* Amber accent + gold coins */
+  --amber: #f2b23c;
+  --amber-dark: #a8781f;
+  --coin: #ecc44e;
+  --coin-dark: #a8781f;
+
+  /* Neutrals */
+  --ink: #111318;
+  --ink-deep: #08090c;
+  --cream: #efe6d8;
+  --muted: #8a94a0;
+  --blue: #6fa8ff;
+
+  /* Fonts */
+  --font-pixel: 'Press Start 2P', monospace;
+  --font-term: 'VT323', monospace;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  font-family: var(--font-pixel);
+  color: var(--cream);
+  background-color: var(--pavement);
+  background-image:
+    /* edge vignette for legibility */
+    radial-gradient(140% 120% at 50% 45%, transparent 58%, rgba(90, 40, 50, 0.16) 100%),
+    /* two soft clouds up in the sky band */
+    radial-gradient(70px 26px at 20% 13%, rgba(255, 255, 255, 0.75), transparent 72%),
+    radial-gradient(90px 30px at 68% 9%, rgba(255, 255, 255, 0.6), transparent 72%),
+    /* warm shop light behind the machine */
+    radial-gradient(130% 62% at 50% 40%, var(--shop-glow), transparent 60%),
+    /* faint pixel grid texture */
+    linear-gradient(var(--grid-line) 1px, transparent 1px),
+    linear-gradient(90deg, var(--grid-line) 1px, transparent 1px),
+    /* the street: sky -> coral storefront -> peach pavement */
+    linear-gradient(
+      180deg,
+      var(--sky) 0%,
+      var(--sky-2) 22%,
+      var(--storefront) 46%,
+      var(--storefront-2) 62%,
+      var(--pavement) 100%
+    );
+  background-size: 100% 100%, 100% 100%, 100% 100%, 100% 100%, 28px 28px, 28px 28px, 100% 100%;
+  background-attachment: fixed;
+  min-height: 100vh;
+  line-height: 1.5;
+}
+
+.pixel-emoji,
+img {
+  image-rendering: pixelated;
+}
+
+button {
+  font-family: inherit;
+  color: inherit;
+  cursor: pointer;
+  border: none;
+  background: none;
+}
+
+button:disabled {
+  cursor: not-allowed;
+}
+
+input {
+  font-family: var(--font-term);
+  color: inherit;
+}
+
+:focus-visible {
+  outline: 3px solid var(--amber);
+  outline-offset: 3px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.001ms !important;
+    animation-duration: 0.001ms !important;
+  }
+}
