@@ -1,9 +1,9 @@
 # Architecture Decision Records
 
-Decisions that shape the backend, in the order they were made. Each entry
-records the context, the decision, the alternatives that were considered, and
-the trade-offs we accepted. Frontend decisions will be appended when the Nuxt
-client lands (Phases 7–8).
+Decisions that shape the system, in the order they were made. Each entry records
+the context, the decision, the alternatives that were considered, and the
+trade-offs we accepted. ADR-001–008 cover the backend; ADR-009–012 cover the
+Nuxt frontend.
 
 ---
 
@@ -272,3 +272,121 @@ base, and no debug calls survive.
 passes vacuously when `expect()` is given an *array* of namespaces, so the
 suite keeps one expectation per layer. Each rule was verified to actually
 fail against a planted violation before being trusted.
+
+---
+
+## ADR-009: The wallet is client-side state only (a bounded-context line)
+
+**Context.** The customer has a coin purse they draw from to feed the machine.
+The obvious question is where that purse lives. It is tempting to model it in the
+backend next to the machine, since both hold coins.
+
+**Decision.** The wallet exists only in the frontend
+(`frontend/composables/useWallet.ts`): a count per denomination in client state,
+with `take` (insert one into the slot), `receive` (change and refunds fall back
+in), `refill` (reset to a default set), and a `total`. The backend never sees it.
+The machine's domain begins the instant a coin enters the slot: `POST
+/machine/coins` is the boundary. Inserting decrements the wallet locally and
+calls that endpoint; returned change and RETURN-COIN refunds are pushed back into
+the wallet by the page's handlers.
+
+**Alternatives considered.**
+- *Model the wallet in the backend* — rejected: it drags the customer's pocket
+  into the machine's domain, invents ownership and persistence questions the
+  problem never asks (whose wallet? saved where?), and couples a UI convenience
+  to the aggregate. The machine has no business knowing what a customer holds
+  before they commit a coin.
+- *Skip the wallet, type a free amount* — rejected: it loses the physical feel of
+  a coin machine and would let the UI insert denominations the machine rejects,
+  hiding the `UNACCEPTED_COIN` path instead of demonstrating it.
+
+**Trade-offs.** Wallet state is per-browser and vanishes on reload — correct for
+a bounded context that models a pocket, not an account. This is a deliberate
+context boundary, not a shortcut: the frontend owns the customer, the backend
+owns the machine, and `POST /machine/coins` is the seam between them.
+
+---
+
+## ADR-010: A thin frontend — two composables and presentational components
+
+**Context.** The frontend must exercise every machine flow, but it is explicitly
+a thin client over the API, meant to stay obvious for a team to maintain. The
+risk is importing backend-shaped ceremony (stores, service layers, DTO mappers)
+that this small UI does not need.
+
+**Decision.** All fetch and state logic lives in two composables:
+`useVendingMachine` (the only place that talks to the API — machine state, tray,
+display message, and one action per endpoint) and `useWallet` (ADR-009).
+Everything the user sees is a **presentational component** under
+`frontend/components/` — `MachineDisplay`, `ProductSlot`, `CoinButton`, `Tray`,
+`WalletPanel`, `Backpack`, `ServicePanel` — taking props and emitting events,
+with zero business logic. `app.vue` is the only composition point: it wires the
+two composables to the components. The one shared helper, `utils/money.ts`,
+formats integer cents for display and nothing more.
+
+**Alternatives considered.**
+- *Pinia or a custom store* — rejected: Nuxt's `useState` already gives shared
+  reactive state across components for a UI this size; a store is ceremony with
+  no payoff and one more concept to learn.
+- *A frontend service/repository layer* — rejected: there is exactly one API
+  consumer and one backend; an abstraction over `$fetch` would be indirection
+  for its own sake. `useVendingMachine` is that seam, and it is one file.
+
+**Trade-offs.** Components cannot reach for global state directly — data flows
+down as props and events flow up — which is marginally more wiring in `app.vue`
+in exchange for components that are trivial to read, test, and restyle in
+isolation. Presentational components do compute *display* hints (e.g. the "NEED
+x.xx cr" shortfall on a product), but never rules: the backend remains the sole
+authority, and the UI only mirrors it.
+
+---
+
+## ADR-011: Pixel-art in pure CSS, fonts from Google Fonts, no new dependencies
+
+**Context.** The single page is a retro pixel-art vending machine. That look
+could pull in a UI kit, a sprite/canvas engine, or an animation library — all
+weight the brief explicitly forbids.
+
+**Decision.** The aesthetic is built entirely in CSS: a small palette of CSS
+variables in `frontend/assets/css/main.css`, chunky bevels via layered
+`box-shadow`, `image-rendering: pixelated` for icon crispness, the page grid and
+glow as CSS gradients, and CSS transitions only (a button-press depress, the
+display glow). Two pixel typefaces are loaded straight from Google Fonts via a
+`<link>` in `nuxt.config.ts` — `Press Start 2P` for chrome, labels, and values,
+and `VT323` for the longer, denser strings where `Press Start 2P` becomes
+unreadable at small sizes. No npm packages are added. Product icons are emoji.
+
+**Alternatives considered.**
+- *A UI/component library* — rejected: it fights a bespoke pixel look more than
+  it helps and adds a dependency for widgets we hand-build in a few lines.
+- *Canvas / sprite sheets* — rejected: overkill for a static layout, and it
+  would put text and controls outside the accessibility tree.
+- *Self-hosting the fonts (`@fontsource`)* — a real option that removes the
+  runtime CDN dependency, but it adds an npm package, which the brief rules out.
+
+**Trade-offs.** The fonts load from an external host at runtime, so the pixel
+faces need network access on first paint (the `monospace` fallback covers the
+gap, and `display=swap` avoids blocking). Accepted to honor "no new
+dependencies"; swapping to self-hosted fonts later is a one-file change.
+
+---
+
+## ADR-012: Neutral credit units (`cr`), never a real currency symbol
+
+**Context.** The amounts (0.65, 1.00, 1.50; coins 0.05/0.10/0.25/1.00) are
+decimal fractions of a unit. A currency symbol has to be chosen for display.
+
+**Decision.** The UI shows a neutral credit unit — `"0.65 cr"`, formatted once in
+`utils/money.ts` from the integer cents the API returns. No real currency symbol
+appears anywhere.
+
+**Alternatives considered.**
+- *`¥` (yen)* — rejected despite the visual reference using it: yen has no
+  decimal subunit, so `¥0.65` is nonsense. Any real currency mismatched with
+  these amounts is a correctness lie in the UI.
+- *`$` / `€`* — rejected: implies a real currency and locale the service does not
+  model, and invites locale-formatting expectations the domain never made.
+
+**Trade-offs.** `cr` is unfamiliar at a glance, but it is honest: it names an
+abstract credit unit that matches the integer-cent domain (ADR-001) without
+importing currency semantics the machine does not have.

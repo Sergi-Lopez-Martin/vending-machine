@@ -1,13 +1,9 @@
 # vending-machine
 
 A vending machine service: a DDD/hexagonal PHP backend with a REST API, and
-a deliberately thin Nuxt frontend. The machine accepts
+a deliberately thin, pixel-art Nuxt frontend. The machine accepts
 coins, vends products with change, returns inserted coins, and exposes a
 technician SERVICE operation to set stock and available change.
-
-> **Status:** backend complete; frontend scaffolded and wired to the API.
-> Pixel-art styling arrives in the final phase; this README will be finalized
-> with it.
 
 ## Requirements
 
@@ -198,12 +194,37 @@ Makefile             # docker compose wrappers
 
 ## Frontend
 
-The Nuxt frontend is deliberately thin: two composables (`useVendingMachine`,
-`useWallet`) and presentational components — no stores, no service layers.
+A single-page, retro **pixel-art** vending machine ("TOKYO VENDO"). Run it with
+`make front` (or `make up`) and open `http://localhost:3000`.
+
+The frontend is deliberately thin. All logic lives in two composables:
+
+- `useVendingMachine` — the only place that talks to the API. It exposes the
+  machine state, the dispense tray, the display message, and one action per
+  endpoint (insert, purchase, return, service), routing backend errors straight
+  onto the display.
+- `useWallet` — the customer's coin purse.
+
+Everything visible is a **presentational component** (props in, events out, no
+business logic): `MachineDisplay`, `ProductSlot`, `CoinButton`, `Tray`,
+`WalletPanel`, `Backpack`, and a `ServicePanel` drawer. `app.vue` is the only
+composition point. There are no stores, no service layers, no factories.
+
 It runs as a SPA (`ssr: false`): the browser is the only API consumer, so a
 single public API base URL suffices (`NUXT_PUBLIC_API_BASE`, defaulting to
 `http://localhost:8000/api`).
-The customer's **wallet is client-side state only**: the machine's domain
-begins when a coin enters the slot and knows nothing about the customer's
-pocket. This is a bounded-context decision, not a shortcut, and will be
-documented in DECISIONS.md alongside the frontend phases.
+
+Two decisions worth calling out (full rationale in
+[docs/DECISIONS.md](docs/DECISIONS.md), ADR-009–012):
+
+- **The wallet is client-side state only.** The machine's domain begins when a
+  coin enters the slot and knows nothing about the customer's pocket;
+  `POST /machine/coins` is the boundary. A bounded-context decision, not a
+  shortcut.
+- **Neutral credit units.** Amounts display as `0.65 cr`, never a real currency
+  symbol — `¥` has no decimal subunit and any real currency would mismatch the
+  amounts.
+
+The pixel-art look is pure CSS (a small palette of CSS variables, chunky bevels,
+`Press Start 2P` + `VT323` from Google Fonts) with no UI or animation libraries
+and no added npm dependencies.
