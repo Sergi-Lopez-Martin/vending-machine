@@ -1,0 +1,254 @@
+{
+    "variable": [
+        {
+            "id": "baseUrl",
+            "key": "baseUrl",
+            "type": "string",
+            "name": "string",
+            "value": "http:\/\/localhost:8000"
+        }
+    ],
+    "info": {
+        "name": "Vending Machine API",
+        "_postman_id": "5368d6d5-7e79-4d50-9dd7-a9d387cedd3c",
+        "description": "A coin-operated vending machine: insert coins, buy a product with change, return coins, and service the machine. All amounts are integer cents.",
+        "schema": "https:\/\/schema.getpostman.com\/json\/collection\/v2.1.0\/collection.json"
+    },
+    "item": [
+        {
+            "name": "Customer",
+            "description": "",
+            "item": [
+                {
+                    "name": "Get machine state",
+                    "request": {
+                        "url": {
+                            "host": "{{baseUrl}}",
+                            "path": "api\/machine",
+                            "query": [],
+                            "raw": "{{baseUrl}}\/api\/machine"
+                        },
+                        "method": "GET",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application\/json"
+                            },
+                            {
+                                "key": "Accept",
+                                "value": "application\/json"
+                            }
+                        ],
+                        "body": null,
+                        "description": "The single source of truth for the machine: the current credit, every\nproduct slot, the coins currently escrowed, and the machine's own change\ninventory. Clients refetch this after every mutation. All monetary values\nare integer cents (65 = 0.65).",
+                        "auth": {
+                            "type": "noauth"
+                        }
+                    },
+                    "response": [
+                        {
+                            "header": [],
+                            "code": 200,
+                            "body": "{\"creditInCents\": 0, \"products\": [{\"selector\": \"WATER\", \"priceInCents\": 65, \"stock\": 5}, {\"selector\": \"JUICE\", \"priceInCents\": 100, \"stock\": 5}, {\"selector\": \"SODA\", \"priceInCents\": 150, \"stock\": 5}], \"insertedCoins\": {\"5\": 0, \"10\": 0, \"25\": 0, \"100\": 0}, \"coinInventory\": {\"5\": 10, \"10\": 10, \"25\": 10, \"100\": 0}}",
+                            "name": "Freshly serviced machine"
+                        }
+                    ]
+                },
+                {
+                    "name": "Insert a coin",
+                    "request": {
+                        "url": {
+                            "host": "{{baseUrl}}",
+                            "path": "api\/machine\/coins",
+                            "query": [],
+                            "raw": "{{baseUrl}}\/api\/machine\/coins"
+                        },
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application\/json"
+                            },
+                            {
+                                "key": "Accept",
+                                "value": "application\/json"
+                            }
+                        ],
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\"coin\":25}"
+                        },
+                        "description": "Insert a single coin. It is held in escrow (insertedCoins) and counts\ntoward creditInCents; it joins the machine's change inventory only when a\nsale completes. Accepted denominations are 5, 10, 25 and 100 cents.",
+                        "auth": {
+                            "type": "noauth"
+                        }
+                    },
+                    "response": [
+                        {
+                            "header": [],
+                            "code": 204,
+                            "body": "",
+                            "name": "Coin accepted"
+                        },
+                        {
+                            "header": [],
+                            "code": 422,
+                            "body": "{\"error\": \"UNACCEPTED_COIN\", \"message\": \"The machine does not accept 3-cent coins.\"}",
+                            "name": "Denomination not accepted"
+                        }
+                    ]
+                },
+                {
+                    "name": "Return inserted coins (RETURN-COIN)",
+                    "request": {
+                        "url": {
+                            "host": "{{baseUrl}}",
+                            "path": "api\/machine\/coins\/return",
+                            "query": [],
+                            "raw": "{{baseUrl}}\/api\/machine\/coins\/return"
+                        },
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application\/json"
+                            },
+                            {
+                                "key": "Accept",
+                                "value": "application\/json"
+                            }
+                        ],
+                        "body": null,
+                        "description": "Returns the exact coins the customer inserted so far \u2014 the same physical\npieces, not equivalent value \u2014 and clears the credit. Escrowed coins never\ntouch the machine's change inventory.",
+                        "auth": {
+                            "type": "noauth"
+                        }
+                    },
+                    "response": [
+                        {
+                            "header": [],
+                            "code": 200,
+                            "body": "{\"returnedCoins\": [10, 10]}",
+                            "name": "Two 0.10 coins were inserted"
+                        }
+                    ]
+                },
+                {
+                    "name": "Purchase a product (GET-{PRODUCT})",
+                    "request": {
+                        "url": {
+                            "host": "{{baseUrl}}",
+                            "path": "api\/machine\/purchase",
+                            "query": [],
+                            "raw": "{{baseUrl}}\/api\/machine\/purchase"
+                        },
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application\/json"
+                            },
+                            {
+                                "key": "Accept",
+                                "value": "application\/json"
+                            }
+                        ],
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\"selector\":\"WATER\"}"
+                        },
+                        "description": "Vends the product behind the selector when the escrowed credit covers its\nprice and the machine can form exact change. On success the credit clears,\nthe stock decrements, and the escrowed coins join the change inventory.",
+                        "auth": {
+                            "type": "noauth"
+                        }
+                    },
+                    "response": [
+                        {
+                            "header": [],
+                            "code": 200,
+                            "body": "{\"product\": \"WATER\", \"changeInCents\": [25, 10]}",
+                            "name": "Overpaid; change returned"
+                        },
+                        {
+                            "header": [],
+                            "code": 404,
+                            "body": "{\"error\": \"UNKNOWN_PRODUCT_SELECTOR\", \"message\": \"No product is assigned to selector \\\"COLA\\\".\"}",
+                            "name": "Unknown selector"
+                        },
+                        {
+                            "header": [],
+                            "code": 409,
+                            "body": "{\"error\": \"PRODUCT_OUT_OF_STOCK\", \"message\": \"Product \\\"WATER\\\" is out of stock.\"}",
+                            "name": "Out of stock; credit preserved"
+                        },
+                        {
+                            "header": [],
+                            "code": 409,
+                            "body": "{\"error\": \"CANNOT_FORM_EXACT_CHANGE\", \"message\": \"Cannot form exact change for 35 cents with the available coin inventory.\"}",
+                            "name": "Exact change cannot be formed; sale refused"
+                        },
+                        {
+                            "header": [],
+                            "code": 422,
+                            "body": "{\"error\": \"INSUFFICIENT_CREDIT\", \"message\": \"Insufficient credit: the price is 150 cents but only 10 cents were inserted.\"}",
+                            "name": "Credit below the price"
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "name": "Technician",
+            "description": "",
+            "item": [
+                {
+                    "name": "Service the machine (technician)",
+                    "request": {
+                        "url": {
+                            "host": "{{baseUrl}}",
+                            "path": "api\/machine\/service",
+                            "query": [],
+                            "raw": "{{baseUrl}}\/api\/machine\/service"
+                        },
+                        "method": "PUT",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application\/json"
+                            },
+                            {
+                                "key": "Accept",
+                                "value": "application\/json"
+                            }
+                        ],
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\"coinInventory\":{\"5\":20,\"10\":20,\"25\":20,\"100\":0},\"stockBySelector\":{\"WATER\":9,\"SODA\":5}}"
+                        },
+                        "description": "Replaces the whole change inventory and sets stock for the given\nselectors (unlisted products keep their stock). The customer's escrowed\ncoins are untouched. Every accepted denomination (5, 10, 25, 100) must be\npresent in coinInventory.",
+                        "auth": {
+                            "type": "noauth"
+                        }
+                    },
+                    "response": [
+                        {
+                            "header": [],
+                            "code": 204,
+                            "body": "",
+                            "name": "Machine serviced"
+                        },
+                        {
+                            "header": [],
+                            "code": 404,
+                            "body": "{\"error\": \"UNKNOWN_PRODUCT_SELECTOR\", \"message\": \"No product is assigned to selector \\\"COLA\\\".\"}",
+                            "name": "Unknown selector in stock map"
+                        }
+                    ]
+                }
+            ]
+        }
+    ],
+    "auth": {
+        "type": "noauth"
+    }
+}

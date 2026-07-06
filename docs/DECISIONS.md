@@ -3,7 +3,7 @@
 Decisions that shape the system, in the order they were made. Each entry records
 the context, the decision, the alternatives that were considered, and the
 trade-offs we accepted. ADR-001–008 cover the backend; ADR-009–012 cover the
-Nuxt frontend.
+Nuxt frontend; ADR-013 covers the API documentation tooling.
 
 ---
 
@@ -390,3 +390,43 @@ appears anywhere.
 **Trade-offs.** `cr` is unfamiliar at a glance, but it is honest: it names an
 abstract credit unit that matches the integer-cent domain (ADR-001) without
 importing currency semantics the machine does not have.
+
+---
+
+## ADR-013: API reference generated with Scribe
+
+**Context.** The API is small (five endpoints) but its shape — request bodies,
+response payloads, the error contract — is already fully described by the
+routes, the form requests, and the feature tests. A hand-written OpenAPI file
+would duplicate that and drift from the code. We want a generated, always-in-sync
+reference plus a machine-readable spec, without adding business logic or a
+runtime framework dependency.
+
+**Decision.** Document the API with [Scribe](https://scribe.knuckles.wtf/laravel)
+(`knuckleswtf/scribe`, a dev dependency). Output `type: static` writes HTML, an
+OpenAPI spec and a Postman collection into `backend/public/docs`, served next to
+the API at `/docs`. Each endpoint is documented with docblocks on its invokable
+controller (`@group`, `@bodyParam`, `@response`, `@responseField`), reusing the
+exact example values already asserted in `tests/Feature/Http`. Response calls are
+disabled, so generation is deterministic and touches no database. The generated
+output and Scribe's `.scribe/` cache are committed; `make docs` regenerates them.
+
+**Alternatives considered.**
+- *A hand-written OpenAPI file* — rejected: drifts from the code and restates
+  what the routes and form requests already declare.
+- *`type: laravel` (Blade views served through a route)* — rejected: it needs
+  Scribe registered at runtime and emits Blade that Pint would then police.
+  `static` emits only HTML/JSON/YAML, so it never touches the Pint/PHPStan
+  surface (PHPStan already runs on `src/` only).
+- *Attribute-only annotations / L5-Swagger* — rejected: PHP attributes for the
+  nested JSON responses are more verbose than a docblock carrying the exact
+  example, for no gain here.
+- *Response calls (Scribe hitting the live app)* — rejected: non-deterministic,
+  needs seeded database state, and would mutate the single persisted machine.
+
+**Trade-offs.** The documentation metadata lives as docblocks in the
+Infrastructure controllers — HTTP-boundary annotations in the layer that already
+owns HTTP concerns; Domain and Application stay untouched. Committing the
+generated HTML means it appears in diffs and must be regenerated (`make docs`)
+when an endpoint changes — the price for a reference that works immediately after
+`make up` and is reviewable in the pull request.

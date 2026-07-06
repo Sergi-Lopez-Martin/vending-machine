@@ -1,4 +1,4 @@
-.PHONY: up down test stan cs front
+.PHONY: up down test stan cs docs front
 
 up:
 	docker compose up -d --build
@@ -14,6 +14,9 @@ stan:
 
 cs:
 	docker compose exec app composer cs
+
+docs:
+	docker compose exec app php artisan scribe:generate
 
 front:
 	docker compose up --build frontend

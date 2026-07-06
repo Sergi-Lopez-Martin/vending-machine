@@ -30,12 +30,21 @@ migrations.
 | `make test` | backend test suite (Unit, Feature and Arch)         |
 | `make stan` | PHPStan, level max, on `backend/src/`               |
 | `make cs`   | code style check (Pint)                             |
+| `make docs` | regenerate the API docs (Scribe) into `public/docs` |
 | `make front`| frontend dev server, attached (`http://localhost:3000`) |
 
 ## API
 
 All monetary amounts are **integer cents** (65 = 0.65). Accepted coin
 denominations: `5`, `10`, `25`, `100`.
+
+**Interactive docs.** A generated reference (built with
+[Scribe](https://scribe.knuckles.wtf/laravel)) is served alongside the API at
+`http://localhost:8000/docs`, with a machine-readable
+[OpenAPI spec](http://localhost:8000/docs/openapi.yaml) and a
+[Postman collection](http://localhost:8000/docs/collection.json). It is
+committed under `backend/public/docs`; run `make docs` to regenerate it after
+changing an endpoint. The reference below is the concise, hand-written summary.
 
 ### Machine state
 

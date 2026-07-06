@@ -1,0 +1,130 @@
+name: Technician
+description: ''
+endpoints:
+  -
+    custom: []
+    httpMethods:
+      - PUT
+    uri: api/machine/service
+    metadata:
+      custom: []
+      groupName: Technician
+      groupDescription: ''
+      subgroup: ''
+      subgroupDescription: ''
+      title: 'Service the machine (technician)'
+      description: |-
+        Replaces the whole change inventory and sets stock for the given
+        selectors (unlisted products keep their stock). The customer's escrowed
+        coins are untouched. Every accepted denomination (5, 10, 25, 100) must be
+        present in coinInventory.
+      authenticated: false
+      deprecated: false
+    headers:
+      Content-Type: application/json
+      Accept: application/json
+    urlParameters: []
+    cleanUrlParameters: []
+    queryParameters: []
+    cleanQueryParameters: []
+    bodyParameters:
+      coinInventory:
+        custom: []
+        name: coinInventory
+        description: 'Change stock to load, as denomination(cents) => quantity. All of 5, 10, 25 and 100 are required.'
+        required: true
+        example:
+          5: 20
+          10: 20
+          25: 20
+          100: 0
+        type: object
+        enumValues: []
+        exampleWasSpecified: true
+        nullable: false
+        deprecated: false
+      stockBySelector:
+        custom: []
+        name: stockBySelector
+        description: 'Stock to set per selector (may be empty).'
+        required: true
+        example:
+          WATER: 9
+          SODA: 5
+        type: object
+        enumValues: []
+        exampleWasSpecified: true
+        nullable: false
+        deprecated: false
+      coinInventory.5:
+        custom: []
+        name: coinInventory.5
+        description: 'Number of 5-cent coins.'
+        required: true
+        example: 20
+        type: integer
+        enumValues: []
+        exampleWasSpecified: true
+        nullable: false
+        deprecated: false
+      coinInventory.10:
+        custom: []
+        name: coinInventory.10
+        description: 'Number of 10-cent coins.'
+        required: true
+        example: 20
+        type: integer
+        enumValues: []
+        exampleWasSpecified: true
+        nullable: false
+        deprecated: false
+      coinInventory.25:
+        custom: []
+        name: coinInventory.25
+        description: 'Number of 25-cent coins.'
+        required: true
+        example: 20
+        type: integer
+        enumValues: []
+        exampleWasSpecified: true
+        nullable: false
+        deprecated: false
+      coinInventory.100:
+        custom: []
+        name: coinInventory.100
+        description: 'Number of 100-cent coins.'
+        required: true
+        example: 0
+        type: integer
+        enumValues: []
+        exampleWasSpecified: true
+        nullable: false
+        deprecated: false
+    cleanBodyParameters:
+      coinInventory:
+        5: 20
+        10: 20
+        25: 20
+        100: 0
+      stockBySelector:
+        WATER: 9
+        SODA: 5
+    fileParameters: []
+    responses:
+      -
+        custom: []
+        status: 204
+        content: ''
+        headers: []
+        description: 'Machine serviced'
+      -
+        custom: []
+        status: 404
+        content: '{"error": "UNKNOWN_PRODUCT_SELECTOR", "message": "No product is assigned to selector \"COLA\"."}'
+        headers: []
+        description: 'Unknown selector in stock map'
+    responseFields: []
+    auth: []
+    controller: null
+    method: null
+    route: null

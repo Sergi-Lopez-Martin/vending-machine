@@ -1,0 +1,388 @@
+openapi: 3.0.3
+info:
+  title: 'Vending Machine API'
+  description: 'A coin-operated vending machine: insert coins, buy a product with change, return coins, and service the machine. All amounts are integer cents.'
+  version: 1.0.0
+servers:
+  -
+    url: 'http://localhost:8000'
+tags:
+  -
+    name: Customer
+    description: ''
+  -
+    name: Technician
+    description: ''
+paths:
+  /api/machine:
+    get:
+      summary: 'Get machine state'
+      operationId: getMachineState
+      description: "The single source of truth for the machine: the current credit, every\nproduct slot, the coins currently escrowed, and the machine's own change\ninventory. Clients refetch this after every mutation. All monetary values\nare integer cents (65 = 0.65)."
+      parameters: []
+      responses:
+        200:
+          description: 'Freshly serviced machine'
+          content:
+            application/json:
+              schema:
+                type: object
+                example:
+                  creditInCents: 0
+                  products:
+                    -
+                      selector: WATER
+                      priceInCents: 65
+                      stock: 5
+                    -
+                      selector: JUICE
+                      priceInCents: 100
+                      stock: 5
+                    -
+                      selector: SODA
+                      priceInCents: 150
+                      stock: 5
+                  insertedCoins:
+                    '5': 0
+                    '10': 0
+                    '25': 0
+                    '100': 0
+                  coinInventory:
+                    '5': 10
+                    '10': 10
+                    '25': 10
+                    '100': 0
+                properties:
+                  creditInCents:
+                    type: integer
+                    example: 0
+                    description: 'Total value of the escrowed coins, in cents.'
+                  products:
+                    type: array
+                    example:
+                      -
+                        selector: WATER
+                        priceInCents: 65
+                        stock: 5
+                      -
+                        selector: JUICE
+                        priceInCents: 100
+                        stock: 5
+                      -
+                        selector: SODA
+                        priceInCents: 150
+                        stock: 5
+                    description: 'The product slots, in display order.'
+                    items:
+                      type: object
+                      properties:
+                        selector:
+                          type: string
+                          example: WATER
+                        priceInCents:
+                          type: integer
+                          example: 65
+                        stock:
+                          type: integer
+                          example: 5
+                  insertedCoins:
+                    type: object
+                    properties:
+                      5:
+                        type: integer
+                        example: 0
+                      10:
+                        type: integer
+                        example: 0
+                      25:
+                        type: integer
+                        example: 0
+                      100:
+                        type: integer
+                        example: 0
+                    description: 'Escrowed coins as denomination(cents) => quantity.'
+                  coinInventory:
+                    type: object
+                    properties:
+                      5:
+                        type: integer
+                        example: 10
+                      10:
+                        type: integer
+                        example: 10
+                      25:
+                        type: integer
+                        example: 10
+                      100:
+                        type: integer
+                        example: 0
+                    description: 'Machine change stock as denomination(cents) => quantity.'
+      tags:
+        - Customer
+      security: []
+  /api/machine/coins:
+    post:
+      summary: 'Insert a coin'
+      operationId: insertACoin
+      description: "Insert a single coin. It is held in escrow (insertedCoins) and counts\ntoward creditInCents; it joins the machine's change inventory only when a\nsale completes. Accepted denominations are 5, 10, 25 and 100 cents."
+      parameters: []
+      responses:
+        204:
+          description: 'Coin accepted'
+          content:
+            text/plain:
+              schema:
+                type: string
+                example: ''
+        422:
+          description: 'Denomination not accepted'
+          content:
+            application/json:
+              schema:
+                type: object
+                example:
+                  error: UNACCEPTED_COIN
+                  message: 'The machine does not accept 3-cent coins.'
+                properties:
+                  error:
+                    type: string
+                    example: UNACCEPTED_COIN
+                  message:
+                    type: string
+                    example: 'The machine does not accept 3-cent coins.'
+      tags:
+        - Customer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                coin:
+                  type: integer
+                  description: 'The coin value in cents.'
+                  example: 25
+              required:
+                - coin
+      security: []
+  /api/machine/coins/return:
+    post:
+      summary: 'Return inserted coins (RETURN-COIN)'
+      operationId: returnInsertedCoinsRETURNCOIN
+      description: "Returns the exact coins the customer inserted so far — the same physical\npieces, not equivalent value — and clears the credit. Escrowed coins never\ntouch the machine's change inventory."
+      parameters: []
+      responses:
+        200:
+          description: 'Two 0.10 coins were inserted'
+          content:
+            application/json:
+              schema:
+                type: object
+                example:
+                  returnedCoins:
+                    - 10
+                    - 10
+                properties:
+                  returnedCoins:
+                    type: array
+                    example:
+                      - 10
+                      - 10
+                    description: 'The coin values returned, in cents.'
+                    items:
+                      type: integer
+      tags:
+        - Customer
+      security: []
+  /api/machine/purchase:
+    post:
+      summary: 'Purchase a product (GET-{PRODUCT})'
+      operationId: purchaseAProductGETPRODUCT
+      description: "Vends the product behind the selector when the escrowed credit covers its\nprice and the machine can form exact change. On success the credit clears,\nthe stock decrements, and the escrowed coins join the change inventory."
+      parameters: []
+      responses:
+        200:
+          description: 'Overpaid; change returned'
+          content:
+            application/json:
+              schema:
+                type: object
+                example:
+                  product: WATER
+                  changeInCents:
+                    - 25
+                    - 10
+                properties:
+                  product:
+                    type: string
+                    example: WATER
+                    description: 'The selector of the vended product.'
+                  changeInCents:
+                    type: array
+                    example:
+                      - 25
+                      - 10
+                    description: 'Change coins returned, highest denomination first.'
+                    items:
+                      type: integer
+        404:
+          description: 'Unknown selector'
+          content:
+            application/json:
+              schema:
+                type: object
+                example:
+                  error: UNKNOWN_PRODUCT_SELECTOR
+                  message: 'No product is assigned to selector "COLA".'
+                properties:
+                  error:
+                    type: string
+                    example: UNKNOWN_PRODUCT_SELECTOR
+                  message:
+                    type: string
+                    example: 'No product is assigned to selector "COLA".'
+        409:
+          description: ''
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  -
+                    description: 'Out of stock; credit preserved'
+                    type: object
+                    example:
+                      error: PRODUCT_OUT_OF_STOCK
+                      message: 'Product "WATER" is out of stock.'
+                    properties:
+                      error:
+                        type: string
+                        example: PRODUCT_OUT_OF_STOCK
+                      message:
+                        type: string
+                        example: 'Product "WATER" is out of stock.'
+                  -
+                    description: 'Exact change cannot be formed; sale refused'
+                    type: object
+                    example:
+                      error: CANNOT_FORM_EXACT_CHANGE
+                      message: 'Cannot form exact change for 35 cents with the available coin inventory.'
+                    properties:
+                      error:
+                        type: string
+                        example: CANNOT_FORM_EXACT_CHANGE
+                      message:
+                        type: string
+                        example: 'Cannot form exact change for 35 cents with the available coin inventory.'
+        422:
+          description: 'Credit below the price'
+          content:
+            application/json:
+              schema:
+                type: object
+                example:
+                  error: INSUFFICIENT_CREDIT
+                  message: 'Insufficient credit: the price is 150 cents but only 10 cents were inserted.'
+                properties:
+                  error:
+                    type: string
+                    example: INSUFFICIENT_CREDIT
+                  message:
+                    type: string
+                    example: 'Insufficient credit: the price is 150 cents but only 10 cents were inserted.'
+      tags:
+        - Customer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                selector:
+                  type: string
+                  description: 'The product selector to vend.'
+                  example: WATER
+              required:
+                - selector
+      security: []
+  /api/machine/service:
+    put:
+      summary: 'Service the machine (technician)'
+      operationId: serviceTheMachinetechnician
+      description: "Replaces the whole change inventory and sets stock for the given\nselectors (unlisted products keep their stock). The customer's escrowed\ncoins are untouched. Every accepted denomination (5, 10, 25, 100) must be\npresent in coinInventory."
+      parameters: []
+      responses:
+        204:
+          description: 'Machine serviced'
+          content:
+            text/plain:
+              schema:
+                type: string
+                example: ''
+        404:
+          description: 'Unknown selector in stock map'
+          content:
+            application/json:
+              schema:
+                type: object
+                example:
+                  error: UNKNOWN_PRODUCT_SELECTOR
+                  message: 'No product is assigned to selector "COLA".'
+                properties:
+                  error:
+                    type: string
+                    example: UNKNOWN_PRODUCT_SELECTOR
+                  message:
+                    type: string
+                    example: 'No product is assigned to selector "COLA".'
+      tags:
+        - Technician
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                coinInventory:
+                  type: object
+                  description: 'Change stock to load, as denomination(cents) => quantity. All of 5, 10, 25 and 100 are required.'
+                  example:
+                    5: 20
+                    10: 20
+                    25: 20
+                    100: 0
+                  properties:
+                    5:
+                      type: integer
+                      description: 'Number of 5-cent coins.'
+                      example: 20
+                    10:
+                      type: integer
+                      description: 'Number of 10-cent coins.'
+                      example: 20
+                    25:
+                      type: integer
+                      description: 'Number of 25-cent coins.'
+                      example: 20
+                    100:
+                      type: integer
+                      description: 'Number of 100-cent coins.'
+                      example: 0
+                  required:
+                    - 5
+                    - 10
+                    - 25
+                    - 100
+                stockBySelector:
+                  type: object
+                  description: 'Stock to set per selector (may be empty).'
+                  example:
+                    WATER: 9
+                    SODA: 5
+                  properties: {  }
+              required:
+                - coinInventory
+                - stockBySelector
+      security: []

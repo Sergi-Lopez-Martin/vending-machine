@@ -1,0 +1,991 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta content="IE=edge,chrome=1" http-equiv="X-UA-Compatible">
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+    <title>Vending Machine API</title>
+
+    <link href="https://fonts.googleapis.com/css?family=Open+Sans&display=swap" rel="stylesheet">
+
+    <link rel="stylesheet" href="../docs/css/theme-default.style.css" media="screen">
+    <link rel="stylesheet" href="../docs/css/theme-default.print.css" media="print">
+
+    <script src="https://cdn.jsdelivr.net/npm/lodash@4.17.10/lodash.min.js"></script>
+
+    <link rel="stylesheet"
+          href="https://unpkg.com/@highlightjs/cdn-assets@11.6.0/styles/obsidian.min.css">
+    <script src="https://unpkg.com/@highlightjs/cdn-assets@11.6.0/highlight.min.js"></script>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jets/0.14.1/jets.min.js"></script>
+
+    <style id="language-style">
+        /* starts out as display none and is replaced with js later  */
+                    body .content .bash-example code { display: none; }
+                    body .content .javascript-example code { display: none; }
+            </style>
+
+
+    <script src="../docs/js/theme-default-5.11.0.js"></script>
+
+</head>
+
+<body data-languages="[&quot;bash&quot;,&quot;javascript&quot;]">
+
+<a href="#" id="nav-button">
+    <span>
+        MENU
+        <img src="../docs/images/navbar.png" alt="navbar-image"/>
+    </span>
+</a>
+<div class="tocify-wrapper">
+    
+            <div class="lang-selector">
+                                            <button type="button" class="lang-button" data-language-name="bash">bash</button>
+                                            <button type="button" class="lang-button" data-language-name="javascript">javascript</button>
+                    </div>
+    
+    <div class="search">
+        <input type="text" class="search" id="input-search" placeholder="Search">
+    </div>
+
+    <div id="toc">
+                    <ul id="tocify-header-introduction" class="tocify-header">
+                <li class="tocify-item level-1" data-unique="introduction">
+                    <a href="#introduction">Introduction</a>
+                </li>
+                            </ul>
+                    <ul id="tocify-header-authenticating-requests" class="tocify-header">
+                <li class="tocify-item level-1" data-unique="authenticating-requests">
+                    <a href="#authenticating-requests">Authenticating requests</a>
+                </li>
+                            </ul>
+                    <ul id="tocify-header-customer" class="tocify-header">
+                <li class="tocify-item level-1" data-unique="customer">
+                    <a href="#customer">Customer</a>
+                </li>
+                                    <ul id="tocify-subheader-customer" class="tocify-subheader">
+                                                    <li class="tocify-item level-2" data-unique="customer-GETapi-machine">
+                                <a href="#customer-GETapi-machine">Get machine state</a>
+                            </li>
+                                                                                <li class="tocify-item level-2" data-unique="customer-POSTapi-machine-coins">
+                                <a href="#customer-POSTapi-machine-coins">Insert a coin</a>
+                            </li>
+                                                                                <li class="tocify-item level-2" data-unique="customer-POSTapi-machine-coins-return">
+                                <a href="#customer-POSTapi-machine-coins-return">Return inserted coins (RETURN-COIN)</a>
+                            </li>
+                                                                                <li class="tocify-item level-2" data-unique="customer-POSTapi-machine-purchase">
+                                <a href="#customer-POSTapi-machine-purchase">Purchase a product (GET-{PRODUCT})</a>
+                            </li>
+                                                                        </ul>
+                            </ul>
+                    <ul id="tocify-header-technician" class="tocify-header">
+                <li class="tocify-item level-1" data-unique="technician">
+                    <a href="#technician">Technician</a>
+                </li>
+                                    <ul id="tocify-subheader-technician" class="tocify-subheader">
+                                                    <li class="tocify-item level-2" data-unique="technician-PUTapi-machine-service">
+                                <a href="#technician-PUTapi-machine-service">Service the machine (technician)</a>
+                            </li>
+                                                                        </ul>
+                            </ul>
+            </div>
+
+    <ul class="toc-footer" id="toc-footer">
+                    <li style="padding-bottom: 5px;"><a href="../docs/collection.json">View Postman collection</a></li>
+                            <li style="padding-bottom: 5px;"><a href="../docs/openapi.yaml">View OpenAPI spec</a></li>
+                <li><a href="http://github.com/knuckleswtf/scribe">Documentation powered by Scribe ✍</a></li>
+    </ul>
+
+    <ul class="toc-footer" id="last-updated">
+        <li>Last updated: July 5, 2026</li>
+    </ul>
+</div>
+
+<div class="page-wrapper">
+    <div class="dark-box"></div>
+    <div class="content">
+        <h1 id="introduction">Introduction</h1>
+<p>A coin-operated vending machine: insert coins, buy a product with change, return coins, and service the machine. All amounts are integer cents.</p>
+<aside>
+    <strong>Base URL</strong>: <code>http://localhost:8000</code>
+</aside>
+<pre><code>The Vending Machine API lets a customer insert coins, buy a product with change,
+or get their coins back, and lets a technician restock the machine and its change float.
+
+All monetary values are **integer cents** (65 = 0.65). The machine accepts coin
+denominations of 5, 10, 25 and 100 cents. Endpoints are grouped by role: **Customer**
+operations and the technician-only **Technician** operation.</code></pre>
+
+        <h1 id="authenticating-requests">Authenticating requests</h1>
+<p>This API is not authenticated.</p>
+
+        <h1 id="customer">Customer</h1>
+
+    
+
+                                <h2 id="customer-GETapi-machine">Get machine state</h2>
+
+<p>
+</p>
+
+<p>The single source of truth for the machine: the current credit, every
+product slot, the coins currently escrowed, and the machine's own change
+inventory. Clients refetch this after every mutation. All monetary values
+are integer cents (65 = 0.65).</p>
+
+<span id="example-requests-GETapi-machine">
+<blockquote>Example request:</blockquote>
+
+
+<div class="bash-example">
+    <pre><code class="language-bash">curl --request GET \
+    --get "http://localhost:8000/api/machine" \
+    --header "Content-Type: application/json" \
+    --header "Accept: application/json"</code></pre></div>
+
+
+<div class="javascript-example">
+    <pre><code class="language-javascript">const url = new URL(
+    "http://localhost:8000/api/machine"
+);
+
+const headers = {
+    "Content-Type": "application/json",
+    "Accept": "application/json",
+};
+
+
+fetch(url, {
+    method: "GET",
+    headers,
+}).then(response =&gt; response.json());</code></pre></div>
+
+</span>
+
+<span id="example-responses-GETapi-machine">
+            <blockquote>
+            <p>Example response (200, Freshly serviced machine):</p>
+        </blockquote>
+                <pre>
+
+<code class="language-json" style="max-height: 300px;">{
+    &quot;creditInCents&quot;: 0,
+    &quot;products&quot;: [
+        {
+            &quot;selector&quot;: &quot;WATER&quot;,
+            &quot;priceInCents&quot;: 65,
+            &quot;stock&quot;: 5
+        },
+        {
+            &quot;selector&quot;: &quot;JUICE&quot;,
+            &quot;priceInCents&quot;: 100,
+            &quot;stock&quot;: 5
+        },
+        {
+            &quot;selector&quot;: &quot;SODA&quot;,
+            &quot;priceInCents&quot;: 150,
+            &quot;stock&quot;: 5
+        }
+    ],
+    &quot;insertedCoins&quot;: {
+        &quot;5&quot;: 0,
+        &quot;10&quot;: 0,
+        &quot;25&quot;: 0,
+        &quot;100&quot;: 0
+    },
+    &quot;coinInventory&quot;: {
+        &quot;5&quot;: 10,
+        &quot;10&quot;: 10,
+        &quot;25&quot;: 10,
+        &quot;100&quot;: 0
+    }
+}</code>
+ </pre>
+    </span>
+<span id="execution-results-GETapi-machine" hidden>
+    <blockquote>Received response<span
+                id="execution-response-status-GETapi-machine"></span>:
+    </blockquote>
+    <pre class="json"><code id="execution-response-content-GETapi-machine"
+      data-empty-response-text="<Empty response>" style="max-height: 400px;"></code></pre>
+</span>
+<span id="execution-error-GETapi-machine" hidden>
+    <blockquote>Request failed with error:</blockquote>
+    <pre><code id="execution-error-message-GETapi-machine">
+
+Tip: Check that you&#039;re properly connected to the network.
+If you&#039;re a maintainer of ths API, verify that your API is running and you&#039;ve enabled CORS.
+You can check the Dev Tools console for debugging information.</code></pre>
+</span>
+<form id="form-GETapi-machine" data-method="GET"
+      data-path="api/machine"
+      data-authed="0"
+      data-hasfiles="0"
+      data-isarraybody="0"
+      autocomplete="off"
+      onsubmit="event.preventDefault(); executeTryOut('GETapi-machine', this);">
+    <h3>
+        Request&nbsp;&nbsp;&nbsp;
+            </h3>
+            <p>
+            <small class="badge badge-green">GET</small>
+            <b><code>api/machine</code></b>
+        </p>
+                <h4 class="fancy-heading-panel"><b>Headers</b></h4>
+                                <div style="padding-left: 28px; clear: unset;">
+                <b style="line-height: 2;"><code>Content-Type</code></b>&nbsp;&nbsp;
+&nbsp;
+ &nbsp;
+ &nbsp;
+                <input type="text" style="display: none"
+                              name="Content-Type"                data-endpoint="GETapi-machine"
+               value="application/json"
+               data-component="header">
+    <br>
+<p>Example: <code>application/json</code></p>
+            </div>
+                                <div style="padding-left: 28px; clear: unset;">
+                <b style="line-height: 2;"><code>Accept</code></b>&nbsp;&nbsp;
+&nbsp;
+ &nbsp;
+ &nbsp;
+                <input type="text" style="display: none"
+                              name="Accept"                data-endpoint="GETapi-machine"
+               value="application/json"
+               data-component="header">
+    <br>
+<p>Example: <code>application/json</code></p>
+            </div>
+                        </form>
+
+    <h3>Response</h3>
+    <h4 class="fancy-heading-panel"><b>Response Fields</b></h4>
+    <div style=" padding-left: 28px;  clear: unset;">
+            <b style="line-height: 2;"><code>creditInCents</code></b>&nbsp;&nbsp;
+<small>integer</small>&nbsp;
+ &nbsp;
+ &nbsp;
+<br>
+<p>Total value of the escrowed coins, in cents.</p>
+        </div>
+                <div style=" padding-left: 28px;  clear: unset;">
+        <details>
+            <summary style="padding-bottom: 10px;">
+                <b style="line-height: 2;"><code>products</code></b>&nbsp;&nbsp;
+<small>object[]</small>&nbsp;
+ &nbsp;
+ &nbsp;
+<br>
+<p>The product slots, in display order.</p>
+            </summary>
+                                                <div style="margin-left: 14px; clear: unset;">
+                        <b style="line-height: 2;"><code>selector</code></b>&nbsp;&nbsp;
+<small>string</small>&nbsp;
+ &nbsp;
+ &nbsp;
+<br>
+<p>The selector code (e.g. WATER).</p>
+                    </div>
+                                                                <div style="margin-left: 14px; clear: unset;">
+                        <b style="line-height: 2;"><code>priceInCents</code></b>&nbsp;&nbsp;
+<small>integer</small>&nbsp;
+ &nbsp;
+ &nbsp;
+<br>
+<p>The price, in integer cents.</p>
+                    </div>
+                                                                <div style="margin-left: 14px; clear: unset;">
+                        <b style="line-height: 2;"><code>stock</code></b>&nbsp;&nbsp;
+<small>integer</small>&nbsp;
+ &nbsp;
+ &nbsp;
+<br>
+<p>Units currently available.</p>
+                    </div>
+                                    </details>
+        </div>
+                <div style=" padding-left: 28px;  clear: unset;">
+            <b style="line-height: 2;"><code>insertedCoins</code></b>&nbsp;&nbsp;
+<small>object</small>&nbsp;
+ &nbsp;
+ &nbsp;
+<br>
+<p>Escrowed coins as denomination(cents) =&gt; quantity.</p>
+        </div>
+                <div style=" padding-left: 28px;  clear: unset;">
+            <b style="line-height: 2;"><code>coinInventory</code></b>&nbsp;&nbsp;
+<small>object</small>&nbsp;
+ &nbsp;
+ &nbsp;
+<br>
+<p>Machine change stock as denomination(cents) =&gt; quantity.</p>
+        </div>
+                        <h2 id="customer-POSTapi-machine-coins">Insert a coin</h2>
+
+<p>
+</p>
+
+<p>Insert a single coin. It is held in escrow (insertedCoins) and counts
+toward creditInCents; it joins the machine's change inventory only when a
+sale completes. Accepted denominations are 5, 10, 25 and 100 cents.</p>
+
+<span id="example-requests-POSTapi-machine-coins">
+<blockquote>Example request:</blockquote>
+
+
+<div class="bash-example">
+    <pre><code class="language-bash">curl --request POST \
+    "http://localhost:8000/api/machine/coins" \
+    --header "Content-Type: application/json" \
+    --header "Accept: application/json" \
+    --data "{
+    \"coin\": 25
+}"
+</code></pre></div>
+
+
+<div class="javascript-example">
+    <pre><code class="language-javascript">const url = new URL(
+    "http://localhost:8000/api/machine/coins"
+);
+
+const headers = {
+    "Content-Type": "application/json",
+    "Accept": "application/json",
+};
+
+let body = {
+    "coin": 25
+};
+
+fetch(url, {
+    method: "POST",
+    headers,
+    body: JSON.stringify(body),
+}).then(response =&gt; response.json());</code></pre></div>
+
+</span>
+
+<span id="example-responses-POSTapi-machine-coins">
+            <blockquote>
+            <p>Example response (204, Coin accepted):</p>
+        </blockquote>
+                <pre>
+<code>Empty response</code>
+ </pre>
+            <blockquote>
+            <p>Example response (422, Denomination not accepted):</p>
+        </blockquote>
+                <pre>
+
+<code class="language-json" style="max-height: 300px;">{
+    &quot;error&quot;: &quot;UNACCEPTED_COIN&quot;,
+    &quot;message&quot;: &quot;The machine does not accept 3-cent coins.&quot;
+}</code>
+ </pre>
+    </span>
+<span id="execution-results-POSTapi-machine-coins" hidden>
+    <blockquote>Received response<span
+                id="execution-response-status-POSTapi-machine-coins"></span>:
+    </blockquote>
+    <pre class="json"><code id="execution-response-content-POSTapi-machine-coins"
+      data-empty-response-text="<Empty response>" style="max-height: 400px;"></code></pre>
+</span>
+<span id="execution-error-POSTapi-machine-coins" hidden>
+    <blockquote>Request failed with error:</blockquote>
+    <pre><code id="execution-error-message-POSTapi-machine-coins">
+
+Tip: Check that you&#039;re properly connected to the network.
+If you&#039;re a maintainer of ths API, verify that your API is running and you&#039;ve enabled CORS.
+You can check the Dev Tools console for debugging information.</code></pre>
+</span>
+<form id="form-POSTapi-machine-coins" data-method="POST"
+      data-path="api/machine/coins"
+      data-authed="0"
+      data-hasfiles="0"
+      data-isarraybody="0"
+      autocomplete="off"
+      onsubmit="event.preventDefault(); executeTryOut('POSTapi-machine-coins', this);">
+    <h3>
+        Request&nbsp;&nbsp;&nbsp;
+            </h3>
+            <p>
+            <small class="badge badge-black">POST</small>
+            <b><code>api/machine/coins</code></b>
+        </p>
+                <h4 class="fancy-heading-panel"><b>Headers</b></h4>
+                                <div style="padding-left: 28px; clear: unset;">
+                <b style="line-height: 2;"><code>Content-Type</code></b>&nbsp;&nbsp;
+&nbsp;
+ &nbsp;
+ &nbsp;
+                <input type="text" style="display: none"
+                              name="Content-Type"                data-endpoint="POSTapi-machine-coins"
+               value="application/json"
+               data-component="header">
+    <br>
+<p>Example: <code>application/json</code></p>
+            </div>
+                                <div style="padding-left: 28px; clear: unset;">
+                <b style="line-height: 2;"><code>Accept</code></b>&nbsp;&nbsp;
+&nbsp;
+ &nbsp;
+ &nbsp;
+                <input type="text" style="display: none"
+                              name="Accept"                data-endpoint="POSTapi-machine-coins"
+               value="application/json"
+               data-component="header">
+    <br>
+<p>Example: <code>application/json</code></p>
+            </div>
+                                <h4 class="fancy-heading-panel"><b>Body Parameters</b></h4>
+        <div style=" padding-left: 28px;  clear: unset;">
+            <b style="line-height: 2;"><code>coin</code></b>&nbsp;&nbsp;
+<small>integer</small>&nbsp;
+ &nbsp;
+ &nbsp;
+                <input type="number" style="display: none"
+               step="any"               name="coin"                data-endpoint="POSTapi-machine-coins"
+               value="25"
+               data-component="body">
+    <br>
+<p>The coin value in cents. Example: <code>25</code></p>
+        </div>
+        </form>
+
+                    <h2 id="customer-POSTapi-machine-coins-return">Return inserted coins (RETURN-COIN)</h2>
+
+<p>
+</p>
+
+<p>Returns the exact coins the customer inserted so far — the same physical
+pieces, not equivalent value — and clears the credit. Escrowed coins never
+touch the machine's change inventory.</p>
+
+<span id="example-requests-POSTapi-machine-coins-return">
+<blockquote>Example request:</blockquote>
+
+
+<div class="bash-example">
+    <pre><code class="language-bash">curl --request POST \
+    "http://localhost:8000/api/machine/coins/return" \
+    --header "Content-Type: application/json" \
+    --header "Accept: application/json"</code></pre></div>
+
+
+<div class="javascript-example">
+    <pre><code class="language-javascript">const url = new URL(
+    "http://localhost:8000/api/machine/coins/return"
+);
+
+const headers = {
+    "Content-Type": "application/json",
+    "Accept": "application/json",
+};
+
+
+fetch(url, {
+    method: "POST",
+    headers,
+}).then(response =&gt; response.json());</code></pre></div>
+
+</span>
+
+<span id="example-responses-POSTapi-machine-coins-return">
+            <blockquote>
+            <p>Example response (200, Two 0.10 coins were inserted):</p>
+        </blockquote>
+                <pre>
+
+<code class="language-json" style="max-height: 300px;">{
+    &quot;returnedCoins&quot;: [
+        10,
+        10
+    ]
+}</code>
+ </pre>
+    </span>
+<span id="execution-results-POSTapi-machine-coins-return" hidden>
+    <blockquote>Received response<span
+                id="execution-response-status-POSTapi-machine-coins-return"></span>:
+    </blockquote>
+    <pre class="json"><code id="execution-response-content-POSTapi-machine-coins-return"
+      data-empty-response-text="<Empty response>" style="max-height: 400px;"></code></pre>
+</span>
+<span id="execution-error-POSTapi-machine-coins-return" hidden>
+    <blockquote>Request failed with error:</blockquote>
+    <pre><code id="execution-error-message-POSTapi-machine-coins-return">
+
+Tip: Check that you&#039;re properly connected to the network.
+If you&#039;re a maintainer of ths API, verify that your API is running and you&#039;ve enabled CORS.
+You can check the Dev Tools console for debugging information.</code></pre>
+</span>
+<form id="form-POSTapi-machine-coins-return" data-method="POST"
+      data-path="api/machine/coins/return"
+      data-authed="0"
+      data-hasfiles="0"
+      data-isarraybody="0"
+      autocomplete="off"
+      onsubmit="event.preventDefault(); executeTryOut('POSTapi-machine-coins-return', this);">
+    <h3>
+        Request&nbsp;&nbsp;&nbsp;
+            </h3>
+            <p>
+            <small class="badge badge-black">POST</small>
+            <b><code>api/machine/coins/return</code></b>
+        </p>
+                <h4 class="fancy-heading-panel"><b>Headers</b></h4>
+                                <div style="padding-left: 28px; clear: unset;">
+                <b style="line-height: 2;"><code>Content-Type</code></b>&nbsp;&nbsp;
+&nbsp;
+ &nbsp;
+ &nbsp;
+                <input type="text" style="display: none"
+                              name="Content-Type"                data-endpoint="POSTapi-machine-coins-return"
+               value="application/json"
+               data-component="header">
+    <br>
+<p>Example: <code>application/json</code></p>
+            </div>
+                                <div style="padding-left: 28px; clear: unset;">
+                <b style="line-height: 2;"><code>Accept</code></b>&nbsp;&nbsp;
+&nbsp;
+ &nbsp;
+ &nbsp;
+                <input type="text" style="display: none"
+                              name="Accept"                data-endpoint="POSTapi-machine-coins-return"
+               value="application/json"
+               data-component="header">
+    <br>
+<p>Example: <code>application/json</code></p>
+            </div>
+                        </form>
+
+    <h3>Response</h3>
+    <h4 class="fancy-heading-panel"><b>Response Fields</b></h4>
+    <div style=" padding-left: 28px;  clear: unset;">
+            <b style="line-height: 2;"><code>returnedCoins</code></b>&nbsp;&nbsp;
+<small>integer[]</small>&nbsp;
+ &nbsp;
+ &nbsp;
+<br>
+<p>The coin values returned, in cents.</p>
+        </div>
+                        <h2 id="customer-POSTapi-machine-purchase">Purchase a product (GET-{PRODUCT})</h2>
+
+<p>
+</p>
+
+<p>Vends the product behind the selector when the escrowed credit covers its
+price and the machine can form exact change. On success the credit clears,
+the stock decrements, and the escrowed coins join the change inventory.</p>
+
+<span id="example-requests-POSTapi-machine-purchase">
+<blockquote>Example request:</blockquote>
+
+
+<div class="bash-example">
+    <pre><code class="language-bash">curl --request POST \
+    "http://localhost:8000/api/machine/purchase" \
+    --header "Content-Type: application/json" \
+    --header "Accept: application/json" \
+    --data "{
+    \"selector\": \"WATER\"
+}"
+</code></pre></div>
+
+
+<div class="javascript-example">
+    <pre><code class="language-javascript">const url = new URL(
+    "http://localhost:8000/api/machine/purchase"
+);
+
+const headers = {
+    "Content-Type": "application/json",
+    "Accept": "application/json",
+};
+
+let body = {
+    "selector": "WATER"
+};
+
+fetch(url, {
+    method: "POST",
+    headers,
+    body: JSON.stringify(body),
+}).then(response =&gt; response.json());</code></pre></div>
+
+</span>
+
+<span id="example-responses-POSTapi-machine-purchase">
+            <blockquote>
+            <p>Example response (200, Overpaid; change returned):</p>
+        </blockquote>
+                <pre>
+
+<code class="language-json" style="max-height: 300px;">{
+    &quot;product&quot;: &quot;WATER&quot;,
+    &quot;changeInCents&quot;: [
+        25,
+        10
+    ]
+}</code>
+ </pre>
+            <blockquote>
+            <p>Example response (404, Unknown selector):</p>
+        </blockquote>
+                <pre>
+
+<code class="language-json" style="max-height: 300px;">{
+    &quot;error&quot;: &quot;UNKNOWN_PRODUCT_SELECTOR&quot;,
+    &quot;message&quot;: &quot;No product is assigned to selector \&quot;COLA\&quot;.&quot;
+}</code>
+ </pre>
+            <blockquote>
+            <p>Example response (409, Out of stock; credit preserved):</p>
+        </blockquote>
+                <pre>
+
+<code class="language-json" style="max-height: 300px;">{
+    &quot;error&quot;: &quot;PRODUCT_OUT_OF_STOCK&quot;,
+    &quot;message&quot;: &quot;Product \&quot;WATER\&quot; is out of stock.&quot;
+}</code>
+ </pre>
+            <blockquote>
+            <p>Example response (409, Exact change cannot be formed; sale refused):</p>
+        </blockquote>
+                <pre>
+
+<code class="language-json" style="max-height: 300px;">{
+    &quot;error&quot;: &quot;CANNOT_FORM_EXACT_CHANGE&quot;,
+    &quot;message&quot;: &quot;Cannot form exact change for 35 cents with the available coin inventory.&quot;
+}</code>
+ </pre>
+            <blockquote>
+            <p>Example response (422, Credit below the price):</p>
+        </blockquote>
+                <pre>
+
+<code class="language-json" style="max-height: 300px;">{
+    &quot;error&quot;: &quot;INSUFFICIENT_CREDIT&quot;,
+    &quot;message&quot;: &quot;Insufficient credit: the price is 150 cents but only 10 cents were inserted.&quot;
+}</code>
+ </pre>
+    </span>
+<span id="execution-results-POSTapi-machine-purchase" hidden>
+    <blockquote>Received response<span
+                id="execution-response-status-POSTapi-machine-purchase"></span>:
+    </blockquote>
+    <pre class="json"><code id="execution-response-content-POSTapi-machine-purchase"
+      data-empty-response-text="<Empty response>" style="max-height: 400px;"></code></pre>
+</span>
+<span id="execution-error-POSTapi-machine-purchase" hidden>
+    <blockquote>Request failed with error:</blockquote>
+    <pre><code id="execution-error-message-POSTapi-machine-purchase">
+
+Tip: Check that you&#039;re properly connected to the network.
+If you&#039;re a maintainer of ths API, verify that your API is running and you&#039;ve enabled CORS.
+You can check the Dev Tools console for debugging information.</code></pre>
+</span>
+<form id="form-POSTapi-machine-purchase" data-method="POST"
+      data-path="api/machine/purchase"
+      data-authed="0"
+      data-hasfiles="0"
+      data-isarraybody="0"
+      autocomplete="off"
+      onsubmit="event.preventDefault(); executeTryOut('POSTapi-machine-purchase', this);">
+    <h3>
+        Request&nbsp;&nbsp;&nbsp;
+            </h3>
+            <p>
+            <small class="badge badge-black">POST</small>
+            <b><code>api/machine/purchase</code></b>
+        </p>
+                <h4 class="fancy-heading-panel"><b>Headers</b></h4>
+                                <div style="padding-left: 28px; clear: unset;">
+                <b style="line-height: 2;"><code>Content-Type</code></b>&nbsp;&nbsp;
+&nbsp;
+ &nbsp;
+ &nbsp;
+                <input type="text" style="display: none"
+                              name="Content-Type"                data-endpoint="POSTapi-machine-purchase"
+               value="application/json"
+               data-component="header">
+    <br>
+<p>Example: <code>application/json</code></p>
+            </div>
+                                <div style="padding-left: 28px; clear: unset;">
+                <b style="line-height: 2;"><code>Accept</code></b>&nbsp;&nbsp;
+&nbsp;
+ &nbsp;
+ &nbsp;
+                <input type="text" style="display: none"
+                              name="Accept"                data-endpoint="POSTapi-machine-purchase"
+               value="application/json"
+               data-component="header">
+    <br>
+<p>Example: <code>application/json</code></p>
+            </div>
+                                <h4 class="fancy-heading-panel"><b>Body Parameters</b></h4>
+        <div style=" padding-left: 28px;  clear: unset;">
+            <b style="line-height: 2;"><code>selector</code></b>&nbsp;&nbsp;
+<small>string</small>&nbsp;
+ &nbsp;
+ &nbsp;
+                <input type="text" style="display: none"
+                              name="selector"                data-endpoint="POSTapi-machine-purchase"
+               value="WATER"
+               data-component="body">
+    <br>
+<p>The product selector to vend. Example: <code>WATER</code></p>
+        </div>
+        </form>
+
+    <h3>Response</h3>
+    <h4 class="fancy-heading-panel"><b>Response Fields</b></h4>
+    <div style=" padding-left: 28px;  clear: unset;">
+            <b style="line-height: 2;"><code>product</code></b>&nbsp;&nbsp;
+<small>string</small>&nbsp;
+ &nbsp;
+ &nbsp;
+<br>
+<p>The selector of the vended product.</p>
+        </div>
+                <div style=" padding-left: 28px;  clear: unset;">
+            <b style="line-height: 2;"><code>changeInCents</code></b>&nbsp;&nbsp;
+<small>integer[]</small>&nbsp;
+ &nbsp;
+ &nbsp;
+<br>
+<p>Change coins returned, highest denomination first.</p>
+        </div>
+                    <h1 id="technician">Technician</h1>
+
+    
+
+                                <h2 id="technician-PUTapi-machine-service">Service the machine (technician)</h2>
+
+<p>
+</p>
+
+<p>Replaces the whole change inventory and sets stock for the given
+selectors (unlisted products keep their stock). The customer's escrowed
+coins are untouched. Every accepted denomination (5, 10, 25, 100) must be
+present in coinInventory.</p>
+
+<span id="example-requests-PUTapi-machine-service">
+<blockquote>Example request:</blockquote>
+
+
+<div class="bash-example">
+    <pre><code class="language-bash">curl --request PUT \
+    "http://localhost:8000/api/machine/service" \
+    --header "Content-Type: application/json" \
+    --header "Accept: application/json" \
+    --data "{
+    \"coinInventory\": {
+        \"5\": 20,
+        \"10\": 20,
+        \"25\": 20,
+        \"100\": 0
+    },
+    \"stockBySelector\": {
+        \"WATER\": 9,
+        \"SODA\": 5
+    }
+}"
+</code></pre></div>
+
+
+<div class="javascript-example">
+    <pre><code class="language-javascript">const url = new URL(
+    "http://localhost:8000/api/machine/service"
+);
+
+const headers = {
+    "Content-Type": "application/json",
+    "Accept": "application/json",
+};
+
+let body = {
+    "coinInventory": {
+        "5": 20,
+        "10": 20,
+        "25": 20,
+        "100": 0
+    },
+    "stockBySelector": {
+        "WATER": 9,
+        "SODA": 5
+    }
+};
+
+fetch(url, {
+    method: "PUT",
+    headers,
+    body: JSON.stringify(body),
+}).then(response =&gt; response.json());</code></pre></div>
+
+</span>
+
+<span id="example-responses-PUTapi-machine-service">
+            <blockquote>
+            <p>Example response (204, Machine serviced):</p>
+        </blockquote>
+                <pre>
+<code>Empty response</code>
+ </pre>
+            <blockquote>
+            <p>Example response (404, Unknown selector in stock map):</p>
+        </blockquote>
+                <pre>
+
+<code class="language-json" style="max-height: 300px;">{
+    &quot;error&quot;: &quot;UNKNOWN_PRODUCT_SELECTOR&quot;,
+    &quot;message&quot;: &quot;No product is assigned to selector \&quot;COLA\&quot;.&quot;
+}</code>
+ </pre>
+    </span>
+<span id="execution-results-PUTapi-machine-service" hidden>
+    <blockquote>Received response<span
+                id="execution-response-status-PUTapi-machine-service"></span>:
+    </blockquote>
+    <pre class="json"><code id="execution-response-content-PUTapi-machine-service"
+      data-empty-response-text="<Empty response>" style="max-height: 400px;"></code></pre>
+</span>
+<span id="execution-error-PUTapi-machine-service" hidden>
+    <blockquote>Request failed with error:</blockquote>
+    <pre><code id="execution-error-message-PUTapi-machine-service">
+
+Tip: Check that you&#039;re properly connected to the network.
+If you&#039;re a maintainer of ths API, verify that your API is running and you&#039;ve enabled CORS.
+You can check the Dev Tools console for debugging information.</code></pre>
+</span>
+<form id="form-PUTapi-machine-service" data-method="PUT"
+      data-path="api/machine/service"
+      data-authed="0"
+      data-hasfiles="0"
+      data-isarraybody="0"
+      autocomplete="off"
+      onsubmit="event.preventDefault(); executeTryOut('PUTapi-machine-service', this);">
+    <h3>
+        Request&nbsp;&nbsp;&nbsp;
+            </h3>
+            <p>
+            <small class="badge badge-darkblue">PUT</small>
+            <b><code>api/machine/service</code></b>
+        </p>
+                <h4 class="fancy-heading-panel"><b>Headers</b></h4>
+                                <div style="padding-left: 28px; clear: unset;">
+                <b style="line-height: 2;"><code>Content-Type</code></b>&nbsp;&nbsp;
+&nbsp;
+ &nbsp;
+ &nbsp;
+                <input type="text" style="display: none"
+                              name="Content-Type"                data-endpoint="PUTapi-machine-service"
+               value="application/json"
+               data-component="header">
+    <br>
+<p>Example: <code>application/json</code></p>
+            </div>
+                                <div style="padding-left: 28px; clear: unset;">
+                <b style="line-height: 2;"><code>Accept</code></b>&nbsp;&nbsp;
+&nbsp;
+ &nbsp;
+ &nbsp;
+                <input type="text" style="display: none"
+                              name="Accept"                data-endpoint="PUTapi-machine-service"
+               value="application/json"
+               data-component="header">
+    <br>
+<p>Example: <code>application/json</code></p>
+            </div>
+                                <h4 class="fancy-heading-panel"><b>Body Parameters</b></h4>
+        <div style=" padding-left: 28px;  clear: unset;">
+        <details>
+            <summary style="padding-bottom: 10px;">
+                <b style="line-height: 2;"><code>coinInventory</code></b>&nbsp;&nbsp;
+<small>object</small>&nbsp;
+ &nbsp;
+ &nbsp;
+<br>
+<p>Change stock to load, as denomination(cents) =&gt; quantity. All of 5, 10, 25 and 100 are required.</p>
+            </summary>
+                                                <div style="margin-left: 14px; clear: unset;">
+                        <b style="line-height: 2;"><code>5</code></b>&nbsp;&nbsp;
+<small>integer</small>&nbsp;
+ &nbsp;
+ &nbsp;
+                <input type="number" style="display: none"
+               step="any"               name="coinInventory.5"                data-endpoint="PUTapi-machine-service"
+               value="20"
+               data-component="body">
+    <br>
+<p>Number of 5-cent coins. Example: <code>20</code></p>
+                    </div>
+                                                                <div style="margin-left: 14px; clear: unset;">
+                        <b style="line-height: 2;"><code>10</code></b>&nbsp;&nbsp;
+<small>integer</small>&nbsp;
+ &nbsp;
+ &nbsp;
+                <input type="number" style="display: none"
+               step="any"               name="coinInventory.10"                data-endpoint="PUTapi-machine-service"
+               value="20"
+               data-component="body">
+    <br>
+<p>Number of 10-cent coins. Example: <code>20</code></p>
+                    </div>
+                                                                <div style="margin-left: 14px; clear: unset;">
+                        <b style="line-height: 2;"><code>25</code></b>&nbsp;&nbsp;
+<small>integer</small>&nbsp;
+ &nbsp;
+ &nbsp;
+                <input type="number" style="display: none"
+               step="any"               name="coinInventory.25"                data-endpoint="PUTapi-machine-service"
+               value="20"
+               data-component="body">
+    <br>
+<p>Number of 25-cent coins. Example: <code>20</code></p>
+                    </div>
+                                                                <div style="margin-left: 14px; clear: unset;">
+                        <b style="line-height: 2;"><code>100</code></b>&nbsp;&nbsp;
+<small>integer</small>&nbsp;
+ &nbsp;
+ &nbsp;
+                <input type="number" style="display: none"
+               step="any"               name="coinInventory.100"                data-endpoint="PUTapi-machine-service"
+               value="0"
+               data-component="body">
+    <br>
+<p>Number of 100-cent coins. Example: <code>0</code></p>
+                    </div>
+                                    </details>
+        </div>
+                <div style=" padding-left: 28px;  clear: unset;">
+            <b style="line-height: 2;"><code>stockBySelector</code></b>&nbsp;&nbsp;
+<small>object</small>&nbsp;
+ &nbsp;
+ &nbsp;
+                <input type="text" style="display: none"
+                              name="stockBySelector"                data-endpoint="PUTapi-machine-service"
+               value=""
+               data-component="body">
+    <br>
+<p>Stock to set per selector (may be empty).</p>
+        </div>
+        </form>
+
+            
+
+        
+    </div>
+    <div class="dark-box">
+                    <div class="lang-selector">
+                                                        <button type="button" class="lang-button" data-language-name="bash">bash</button>
+                                                        <button type="button" class="lang-button" data-language-name="javascript">javascript</button>
+                            </div>
+            </div>
+</div>
+</body>
+</html>
