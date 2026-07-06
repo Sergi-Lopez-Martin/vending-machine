@@ -1,0 +1,328 @@
+name: Customer
+description: ''
+endpoints:
+  -
+    custom: []
+    httpMethods:
+      - GET
+    uri: api/machine
+    metadata:
+      custom: []
+      groupName: Customer
+      groupDescription: ''
+      subgroup: ''
+      subgroupDescription: ''
+      title: 'Get machine state'
+      description: |-
+        The single source of truth for the machine: the current credit, every
+        product slot, the coins currently escrowed, and the machine's own change
+        inventory. Clients refetch this after every mutation. All monetary values
+        are integer cents (65 = 0.65).
+      authenticated: false
+      deprecated: false
+    headers:
+      Content-Type: application/json
+      Accept: application/json
+    urlParameters: []
+    cleanUrlParameters: []
+    queryParameters: []
+    cleanQueryParameters: []
+    bodyParameters: []
+    cleanBodyParameters: []
+    fileParameters: []
+    responses:
+      -
+        custom: []
+        status: 200
+        content: '{"creditInCents": 0, "products": [{"selector": "WATER", "priceInCents": 65, "stock": 5}, {"selector": "JUICE", "priceInCents": 100, "stock": 5}, {"selector": "SODA", "priceInCents": 150, "stock": 5}], "insertedCoins": {"5": 0, "10": 0, "25": 0, "100": 0}, "coinInventory": {"5": 10, "10": 10, "25": 10, "100": 0}}'
+        headers: []
+        description: 'Freshly serviced machine'
+    responseFields:
+      creditInCents:
+        custom: []
+        name: creditInCents
+        description: 'Total value of the escrowed coins, in cents.'
+        required: false
+        example: null
+        type: integer
+        enumValues: []
+        exampleWasSpecified: false
+        nullable: false
+        deprecated: false
+      products:
+        custom: []
+        name: products
+        description: 'The product slots, in display order.'
+        required: false
+        example: null
+        type: 'object[]'
+        enumValues: []
+        exampleWasSpecified: false
+        nullable: false
+        deprecated: false
+      'products[].selector':
+        custom: []
+        name: 'products[].selector'
+        description: 'The selector code (e.g. WATER).'
+        required: false
+        example: null
+        type: string
+        enumValues: []
+        exampleWasSpecified: false
+        nullable: false
+        deprecated: false
+      'products[].priceInCents':
+        custom: []
+        name: 'products[].priceInCents'
+        description: 'The price, in integer cents.'
+        required: false
+        example: null
+        type: integer
+        enumValues: []
+        exampleWasSpecified: false
+        nullable: false
+        deprecated: false
+      'products[].stock':
+        custom: []
+        name: 'products[].stock'
+        description: 'Units currently available.'
+        required: false
+        example: null
+        type: integer
+        enumValues: []
+        exampleWasSpecified: false
+        nullable: false
+        deprecated: false
+      insertedCoins:
+        custom: []
+        name: insertedCoins
+        description: 'Escrowed coins as denomination(cents) => quantity.'
+        required: false
+        example: null
+        type: object
+        enumValues: []
+        exampleWasSpecified: false
+        nullable: false
+        deprecated: false
+      coinInventory:
+        custom: []
+        name: coinInventory
+        description: 'Machine change stock as denomination(cents) => quantity.'
+        required: false
+        example: null
+        type: object
+        enumValues: []
+        exampleWasSpecified: false
+        nullable: false
+        deprecated: false
+    auth: []
+    controller: null
+    method: null
+    route: null
+  -
+    custom: []
+    httpMethods:
+      - POST
+    uri: api/machine/coins
+    metadata:
+      custom: []
+      groupName: Customer
+      groupDescription: ''
+      subgroup: ''
+      subgroupDescription: ''
+      title: 'Insert a coin'
+      description: |-
+        Insert a single coin. It is held in escrow (insertedCoins) and counts
+        toward creditInCents; it joins the machine's change inventory only when a
+        sale completes. Accepted denominations are 5, 10, 25 and 100 cents.
+      authenticated: false
+      deprecated: false
+    headers:
+      Content-Type: application/json
+      Accept: application/json
+    urlParameters: []
+    cleanUrlParameters: []
+    queryParameters: []
+    cleanQueryParameters: []
+    bodyParameters:
+      coin:
+        custom: []
+        name: coin
+        description: 'The coin value in cents.'
+        required: true
+        example: 25
+        type: integer
+        enumValues: []
+        exampleWasSpecified: true
+        nullable: false
+        deprecated: false
+    cleanBodyParameters:
+      coin: 25
+    fileParameters: []
+    responses:
+      -
+        custom: []
+        status: 204
+        content: ''
+        headers: []
+        description: 'Coin accepted'
+      -
+        custom: []
+        status: 422
+        content: '{"error": "UNACCEPTED_COIN", "message": "The machine does not accept 3-cent coins."}'
+        headers: []
+        description: 'Denomination not accepted'
+    responseFields: []
+    auth: []
+    controller: null
+    method: null
+    route: null
+  -
+    custom: []
+    httpMethods:
+      - POST
+    uri: api/machine/coins/return
+    metadata:
+      custom: []
+      groupName: Customer
+      groupDescription: ''
+      subgroup: ''
+      subgroupDescription: ''
+      title: 'Return inserted coins (RETURN-COIN)'
+      description: |-
+        Returns the exact coins the customer inserted so far — the same physical
+        pieces, not equivalent value — and clears the credit. Escrowed coins never
+        touch the machine's change inventory.
+      authenticated: false
+      deprecated: false
+    headers:
+      Content-Type: application/json
+      Accept: application/json
+    urlParameters: []
+    cleanUrlParameters: []
+    queryParameters: []
+    cleanQueryParameters: []
+    bodyParameters: []
+    cleanBodyParameters: []
+    fileParameters: []
+    responses:
+      -
+        custom: []
+        status: 200
+        content: '{"returnedCoins": [10, 10]}'
+        headers: []
+        description: 'Two 0.10 coins were inserted'
+    responseFields:
+      returnedCoins:
+        custom: []
+        name: returnedCoins
+        description: 'The coin values returned, in cents.'
+        required: false
+        example: null
+        type: 'integer[]'
+        enumValues: []
+        exampleWasSpecified: false
+        nullable: false
+        deprecated: false
+    auth: []
+    controller: null
+    method: null
+    route: null
+  -
+    custom: []
+    httpMethods:
+      - POST
+    uri: api/machine/purchase
+    metadata:
+      custom: []
+      groupName: Customer
+      groupDescription: ''
+      subgroup: ''
+      subgroupDescription: ''
+      title: 'Purchase a product (GET-{PRODUCT})'
+      description: |-
+        Vends the product behind the selector when the escrowed credit covers its
+        price and the machine can form exact change. On success the credit clears,
+        the stock decrements, and the escrowed coins join the change inventory.
+      authenticated: false
+      deprecated: false
+    headers:
+      Content-Type: application/json
+      Accept: application/json
+    urlParameters: []
+    cleanUrlParameters: []
+    queryParameters: []
+    cleanQueryParameters: []
+    bodyParameters:
+      selector:
+        custom: []
+        name: selector
+        description: 'The product selector to vend.'
+        required: true
+        example: WATER
+        type: string
+        enumValues: []
+        exampleWasSpecified: true
+        nullable: false
+        deprecated: false
+    cleanBodyParameters:
+      selector: WATER
+    fileParameters: []
+    responses:
+      -
+        custom: []
+        status: 200
+        content: '{"product": "WATER", "changeInCents": [25, 10]}'
+        headers: []
+        description: 'Overpaid; change returned'
+      -
+        custom: []
+        status: 404
+        content: '{"error": "UNKNOWN_PRODUCT_SELECTOR", "message": "No product is assigned to selector \"COLA\"."}'
+        headers: []
+        description: 'Unknown selector'
+      -
+        custom: []
+        status: 409
+        content: '{"error": "PRODUCT_OUT_OF_STOCK", "message": "Product \"WATER\" is out of stock."}'
+        headers: []
+        description: 'Out of stock; credit preserved'
+      -
+        custom: []
+        status: 409
+        content: '{"error": "CANNOT_FORM_EXACT_CHANGE", "message": "Cannot form exact change for 35 cents with the available coin inventory."}'
+        headers: []
+        description: 'Exact change cannot be formed; sale refused'
+      -
+        custom: []
+        status: 422
+        content: '{"error": "INSUFFICIENT_CREDIT", "message": "Insufficient credit: the price is 150 cents but only 10 cents were inserted."}'
+        headers: []
+        description: 'Credit below the price'
+    responseFields:
+      product:
+        custom: []
+        name: product
+        description: 'The selector of the vended product.'
+        required: false
+        example: null
+        type: string
+        enumValues: []
+        exampleWasSpecified: false
+        nullable: false
+        deprecated: false
+      changeInCents:
+        custom: []
+        name: changeInCents
+        description: 'Change coins returned, highest denomination first.'
+        required: false
+        example: null
+        type: 'integer[]'
+        enumValues: []
+        exampleWasSpecified: false
+        nullable: false
+        deprecated: false
+    auth: []
+    controller: null
+    method: null
+    route: null
